@@ -4,8 +4,8 @@ import { GAME } from "@/config/game";
 import { money } from "@/lib/format";
 import { useGame } from "@/lib/game";
 
-export function SignupGate({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { dispatch, state } = useGame();
+export function SignupGate({ open, onClose, onSignUp }: { open: boolean; onClose: () => void; onSignUp: () => void }) {
+  const { state } = useGame();
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-black/50 p-4" onClick={onClose}>
@@ -20,18 +20,10 @@ export function SignupGate({ open, onClose }: { open: boolean; onClose: () => vo
           You&apos;ve spent {money(GAME.signupGateUsd, state.currency)}
         </h2>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
-          Sign up to keep spending, unlock locked items and save your receipt.
+          Sign up to keep spending, unlock locked items and save your receipt. What you bought comes with you.
         </p>
-        {/* Placeholder until real auth is wired up. */}
-        <button
-          type="button"
-          onClick={() => {
-            dispatch({ type: "devSignUp" });
-            onClose();
-          }}
-          className="mt-5 w-full rounded-lg bg-emerald-600 py-2 font-semibold text-white"
-        >
-          Sign up (test only)
+        <button type="button" onClick={onSignUp} className="mt-5 w-full rounded-lg bg-emerald-600 py-2 font-semibold text-white">
+          Sign up
         </button>
         <button type="button" onClick={onClose} className="mt-2 w-full py-2 text-sm text-zinc-500">
           Not now

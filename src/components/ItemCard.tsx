@@ -4,6 +4,7 @@ import { memo } from "react";
 import type { Item } from "@/lib/catalogue-types";
 import { money, type Currency } from "@/lib/format";
 import type { BlockReason } from "@/lib/game";
+import { useHold } from "@/lib/use-hold";
 
 const reasonText: Record<BlockReason, string> = {
   signup: "Sign up to unlock",
@@ -22,12 +23,16 @@ type Props = {
   canBuy: number;
   reason?: BlockReason;
   step: number;
-  onBuy: (item: Item) => void;
-  onSell: (item: Item) => void;
+  onBuy: (item: Item, qty: number) => number;
+  onSell: (item: Item, qty: number) => number;
 };
 
 export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, reason, step, onBuy, onSell }: Props) {
   const blocked = canBuy === 0;
+  const buyHold = useHold((mult) => onBuy(item, step * mult));
+  const sellHold = useHold((mult) => onSell(item, step * mult));
+  const btn = "flex-1 touch-manipulation select-none rounded-lg py-1.5 text-sm font-semibold disabled:opacity-40";
+
   return (
     <article className="flex h-full flex-col justify-between rounded-xl border border-black/10 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900">
       <div className="min-w-0">
@@ -45,22 +50,22 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onSell(item)}
+            {...sellHold}
             disabled={owned === 0}
-            className="flex-1 rounded-lg bg-zinc-200 py-1.5 text-sm font-semibold disabled:opacity-40 dark:bg-zinc-700"
-            aria-label={`Sell ${item.n}`}
+            className={`${btn} bg-zinc-200 dark:bg-zinc-700`}
+            aria-label={`Sell ${item.n}. Hold to sell faster.`}
           >
             Sell
           </button>
-          <span className="w-10 text-center font-mono text-sm tabular-nums" aria-label="Owned">
-            {owned}
+          <span className="w-12 truncate text-center font-mono text-sm tabular-nums" aria-label="Owned" title={String(owned)}>
+            {owned >= 1e6 ? `${(owned / 1e6).toFixed(1)}M` : owned >= 1e4 ? `${Math.floor(owned / 1e3)}K` : owned}
           </span>
           <button
             type="button"
-            onClick={() => onBuy(item)}
+            {...buyHold}
             disabled={blocked}
-            className="flex-1 rounded-lg bg-emerald-600 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
-            aria-label={`Buy ${step > 1 ? step + " " : ""}${item.n}`}
+            className={`${btn} bg-emerald-600 text-white`}
+            aria-label={`Buy ${item.n}. Hold to buy faster.`}
           >
             Buy{step > 1 ? ` x${step}` : ""}
           </button>

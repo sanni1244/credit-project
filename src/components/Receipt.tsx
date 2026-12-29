@@ -5,7 +5,7 @@ import { money } from "@/lib/format";
 import { useGame } from "@/lib/game";
 
 export function Receipt({ catalogue, open, onClose }: { catalogue: Catalogue; open: boolean; onClose: () => void }) {
-  const { state, spent, dispatch } = useGame();
+  const { state, spent, reset } = useGame();
   if (!open) return null;
   const lines = Object.entries(state.owned)
     .map(([id, qty]) => ({ item: catalogue.byId.get(Number(id))!, qty }))
@@ -45,7 +45,9 @@ export function Receipt({ catalogue, open, onClose }: { catalogue: Catalogue; op
           </p>
           <button
             type="button"
-            onClick={() => dispatch({ type: "reset" })}
+            onClick={() => {
+              if (confirm("Start over with the full fortune?")) reset();
+            }}
             className="w-full rounded-lg border border-rose-300 py-2 text-sm text-rose-700 hover:bg-rose-50"
           >
             Start over

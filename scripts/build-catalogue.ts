@@ -29,6 +29,24 @@ const catIndex = new Map<string, number>();
 const sources: [string, string, string][] = [];
 const srcIndex = new Map<string, number>();
 const items: RawItem[] = [];
+const usedIds = new Set<number>();
+
+// Stable id from the item's name, so saved games survive catalogue updates.
+function stableId(name: string): number {
+  for (let attempt = 0; ; attempt++) {
+    let h = 0x811c9dc5;
+    const key = attempt ? `${name}#${attempt}` : name;
+    for (let k = 0; k < key.length; k++) {
+      h ^= key.charCodeAt(k);
+      h = Math.imul(h, 0x01000193);
+    }
+    const id = (h >>> 0) % 2_000_000_000;
+    if (!usedIds.has(id)) {
+      usedIds.add(id);
+      return id;
+    }
+  }
+}
 
 for (const r of parsed.data) {
   const name = r.name?.trim();
@@ -48,7 +66,7 @@ for (const r of parsed.data) {
   }
 
   const item: RawItem = {
-    i: items.length,
+    i: stableId(name),
     n: name,
     c: catIndex.get(cat)!,
     p: price,
@@ -80,8 +98,11 @@ const out: CatalogueFile = {
   items,
 };
 
+const json = JSON.stringify(out);
 mkdirSync(join(root, "public"), { recursive: true });
-writeFileSync(join(root, "public", "catalogue.json"), JSON.stringify(out));
+writeFileSync(join(root, "public", "catalogue.json"), json);
+mkdirSync(join(root, "src", "generated"), { recursive: true });
+writeFileSync(join(root, "src", "generated", "catalogue.json"), json);
 console.log(
   `catalogue: ${items.length} items, ${categories.length} categories from ${out.builtFrom} CSV`,
 );

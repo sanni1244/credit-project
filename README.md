@@ -16,14 +16,34 @@ npm run dev        # http://localhost:3000
 - Put the full research catalogue at `data/item-catalogue.csv` (5,014 items, same columns as `data/sample-catalogue.csv`).
 - Without it, the game uses the 50-item sample and shows a yellow notice.
 
-## What works now (Free Spend)
+## What works now
 
 - Balance bar with progress, $ / ₦ toggle (₦1,398.68 per $, 16 Dec 2026), x1 / x10 / x100 buying
-- Fast browsing: search, category chips with counts, price bands, sort, "I can afford it", "Things I own", virtualised grid (TanStack Virtual) so 5,000 cards stay smooth
-- Spend flow: buy, sell back at full price, receipt drawer, start over, saved in localStorage
-- Rules from the catalogue: unique items, `daily_cap` per item per day, `locked_until_signup`, one item per `own_group`, 18+ items hidden (`age_gate`)
-- $10B guest limit with a sign-up prompt (sign-up is a test-only placeholder until auth exists)
-- `/api/health` checks MongoDB when `MONGODB_URI` is set
+- Hold Buy or Sell to repeat; the amount doubles every few repeats until a limit stops it
+- Fast browsing: search, category chips with counts, price bands, sort, "I can afford it", "Things I own", virtualised grid
+- Rules from the catalogue: unique items, `daily_cap` per item per day, `locked_until_signup`, one item per `own_group`, 18+ hidden (`age_gate`)
+- Guests play on this device up to $10B, then sign up; their purchases move into the new account
+- Accounts: email and password (scrypt hashes), httpOnly session cookies, log out
+- Signed-in players are saved in MongoDB; every buy and sell is re-checked on the server
+- Admin visitor dashboard at `/admin`: on the site now, today, 7 days, 30 days, all time, accounts, and a switch to stop counting
+
+## Security
+
+- Every API input is checked with zod (strict objects, size limits); no raw input reaches a Mongo query
+- Rate limits in MongoDB: sign-up 5/hour per IP, log-in 20/15 min per IP and 10/15 min per email, trades 120/min per player
+- State-changing requests must come from this site (Origin and Sec-Fetch-Site checks)
+- Passwords hashed with scrypt; unknown emails take as long as wrong passwords
+- Trades use optimistic locking, so parallel requests can't pass a limit or overspend
+- Security headers: CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy
+- Visitor counting stores only a random id, never IPs or emails
+
+## Environment variables (set in Vercel)
+
+| Name | What it is |
+| --- | --- |
+| `MYKEY_MONGODB_URI` | Set by Vercel's MongoDB integration (`MONGODB_URI` also works) |
+| `ADMIN_EMAILS` | Comma-separated emails that can open `/admin` |
+| `APP_SECRET` | Optional random string used to hash rate-limit keys |
 
 ## Game rules
 
@@ -39,11 +59,10 @@ World president term: 7 days (decided 29 Dec 2026).
 
 ## MongoDB
 
-On Vercel the MongoDB integration sets `MYKEY_MONGODB_URI`. Locally, run `vercel env pull .env.local` or copy `.env.example` to `.env.local`. Never commit it.
+Locally, run `vercel env pull .env.local` or copy `.env.example` to `.env.local`. Never commit it. Collections and indexes are created on first use (database `billion_dollar_man`).
 
 ## Next up
 
-1. 10-minute Rush mode (timer, rules in `GAME.rush`)
-2. Real sign-up and saving players to MongoDB
-3. Saint or Villain meters (good / bad points are already in the catalogue)
-4. Admin visitor dashboard
+1. 10-minute Rush mode (timer, rules in `GAME.rush`) and its leaderboard
+2. Saint or Villain meters (good / bad points are already in the catalogue)
+3. President of the World vote

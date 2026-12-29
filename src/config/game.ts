@@ -5,6 +5,9 @@ export const GAME = {
   nairaPerUsd: 1398.68,
   nairaRateDate: "16 Dec 2026",
 
+  // Largest quantity one buy or sell request can ask for.
+  maxQtyPerRequest: 1_000_000,
+
   // Guests can spend this much before sign-up is required.
   signupGateUsd: 10_000_000_000,
 

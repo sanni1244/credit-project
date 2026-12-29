@@ -1,131 +1,110 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
-import { GAME } from "@/config/game";
-import type { Item } from "./catalogue-types";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { Item, RawItem } from "./catalogue-types";
 import type { Currency } from "./format";
+import { api, type PublicPlayer, type PublicUser } from "./api";
+import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, type BlockReason, type RuleState } from "./rules";
 
-export type BlockReason = "signup" | "signup-gate" | "owned" | "cap" | "funds" | "group" | "adult";
+export type { BlockReason };
 
-export type HistoryEntry = { id: number; qty: number; usd: number; kind: "buy" | "sell"; at: number };
-
-type State = {
-  balance: number;
-  owned: Record<number, number>;
-  today: { day: string; counts: Record<number, number> };
-  history: HistoryEntry[];
-  signedUp: boolean;
-  ageVerified: boolean;
+type State = RuleState & {
   currency: Currency;
   step: 1 | 10 | 100;
 };
 
 type Action =
-  | { type: "buy"; item: Item; qty: number }
-  | { type: "sell"; item: Item; qty: number }
+  | { type: "buy"; item: RawItem; qty: number }
+  | { type: "sell"; item: RawItem; qty: number }
   | { type: "reset" }
-  | { type: "devSignUp" }
   | { type: "currency"; currency: Currency }
   | { type: "step"; step: State["step"] }
+  | { type: "load"; game: Partial<RuleState> }
   | { type: "hydrate"; state: State };
 
-const STORAGE_KEY = "spend-game:v1";
-const dayKey = () => new Date().toISOString().slice(0, 10);
+const GUEST_KEY = "bdm:guest:v2";
+const PREFS_KEY = "bdm:prefs:v1";
 
-const initial = (): State => ({
-  balance: GAME.fortuneUsd,
+const freshGame = (): RuleState => ({
+  balanceCents: fortuneCents,
   owned: {},
   today: { day: dayKey(), counts: {} },
-  history: [],
   signedUp: false,
-  ageVerified: false,
-  currency: "USD",
-  step: 1,
+  adultAllowed: false,
 });
 
-export const spentOf = (s: Pick<State, "balance">) => GAME.fortuneUsd - s.balance;
-
-/** How many of `item` the player can buy right now (up to `want`), and why not more. */
-export function buyLimit(
-  s: State,
-  item: Item,
-  want: number,
-  ownedGroups: Set<string>,
-): { qty: number; reason?: BlockReason } {
-  if (item.a && !(GAME.adultCategoryEnabled && s.signedUp && s.ageVerified)) return { qty: 0, reason: "adult" };
-  if (item.l && !s.signedUp) return { qty: 0, reason: "signup" };
-  const have = s.owned[item.i] ?? 0;
-  if (item.o && have === 0 && ownedGroups.has(item.o)) return { qty: 0, reason: "group" };
-
-  let qty = want;
-  let reason: BlockReason | undefined;
-  const cap = (n: number, r: BlockReason) => {
-    if (n < qty) {
-      qty = Math.max(0, n);
-      reason = r;
-    }
-  };
-
-  if (item.u) cap(1 - have, "owned");
-  if (item.d) {
-    const boughtToday = s.today.day === dayKey() ? (s.today.counts[item.i] ?? 0) : 0;
-    cap(item.d - boughtToday, "cap");
-  }
-  cap(Math.floor(s.balance / item.p), "funds");
-  if (!s.signedUp) {
-    const room = GAME.signupGateUsd - spentOf(s);
-    cap(Math.floor(room / item.p), "signup-gate");
-  }
-  return { qty, reason: qty < want ? reason : undefined };
-}
+const initial = (): State => ({ ...freshGame(), currency: "USD", step: 1 });
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
     case "hydrate":
       return a.state;
+    case "load":
+      return { ...s, ...a.game };
     case "reset":
-      return { ...initial(), signedUp: s.signedUp, ageVerified: s.ageVerified, currency: s.currency, step: s.step };
-    case "devSignUp":
-      return { ...s, signedUp: true };
+      return { ...s, ...freshGame(), signedUp: s.signedUp, adultAllowed: s.adultAllowed };
     case "currency":
       return { ...s, currency: a.currency };
     case "step":
       return { ...s, step: a.step };
     case "buy": {
       if (a.qty <= 0) return s;
-      const usd = a.item.p * a.qty;
+      const key = String(a.item.i);
       const today = s.today.day === dayKey() ? s.today : { day: dayKey(), counts: {} };
       return {
         ...s,
-        balance: s.balance - usd,
-        owned: { ...s.owned, [a.item.i]: (s.owned[a.item.i] ?? 0) + a.qty },
-        today: { ...today, counts: { ...today.counts, [a.item.i]: (today.counts[a.item.i] ?? 0) + a.qty } },
-        history: [{ id: a.item.i, qty: a.qty, usd, kind: "buy" as const, at: Date.now() }, ...s.history].slice(0, 200),
+        balanceCents: s.balanceCents - priceCents(a.item) * a.qty,
+        owned: { ...s.owned, [key]: (s.owned[key] ?? 0) + a.qty },
+        today: { ...today, counts: { ...today.counts, [key]: (today.counts[key] ?? 0) + a.qty } },
       };
     }
     case "sell": {
-      const have = s.owned[a.item.i] ?? 0;
+      const key = String(a.item.i);
+      const have = s.owned[key] ?? 0;
       const qty = Math.min(have, a.qty);
       if (qty <= 0) return s;
-      const usd = a.item.p * qty;
-      const owned = { ...s.owned, [a.item.i]: have - qty };
-      if (owned[a.item.i] === 0) delete owned[a.item.i];
-      return {
-        ...s,
-        balance: s.balance + usd,
-        owned,
-        history: [{ id: a.item.i, qty, usd, kind: "sell" as const, at: Date.now() }, ...s.history].slice(0, 200),
-      };
+      const owned = { ...s.owned };
+      if (have - qty > 0) owned[key] = have - qty;
+      else delete owned[key];
+      return { ...s, balanceCents: s.balanceCents + priceCents(a.item) * qty, owned };
     }
   }
 }
 
+const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState> => ({
+  balanceCents: p.balanceCents,
+  owned: p.owned,
+  today: p.today,
+  signedUp: true,
+  adultAllowed: user.adultOk,
+});
+
+type Pending = { buy: number; sell: number };
+
 type GameApi = {
   state: State;
+  balance: number;
   spent: number;
+  user: PublicUser | null;
+  dbReady: boolean;
+  syncError: string | null;
   ownedGroups: Set<string>;
+  limitFor: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   buy: (item: Item, want: number) => { qty: number; reason?: BlockReason };
-  sell: (item: Item, qty: number) => void;
+  sell: (item: Item, want: number) => number;
+  reset: () => void;
+  signedIn: (user: PublicUser, player: PublicPlayer | null) => Promise<void>;
+  logout: () => Promise<void>;
   dispatch: React.Dispatch<Action>;
 };
 
@@ -133,45 +112,208 @@ const GameContext = createContext<GameApi | null>(null);
 
 export function GameProvider({ items, children }: { items: Map<number, Item>; children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, initial);
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [dbReady, setDbReady] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
+  const stateRef = useRef(state);
+  const userRef = useRef(user);
   useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+  const queue = useRef(new Map<number, Pending>());
+  const inFlight = useRef(0);
+  const latest = useRef<PublicPlayer | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Load prefs, the guest save, and the signed-in player.
+  useEffect(() => {
+    let live = true;
+    let guest: Partial<RuleState> = {};
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) dispatch({ type: "hydrate", state: { ...initial(), ...JSON.parse(raw) } });
+      const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
+      if (prefs.currency) dispatch({ type: "currency", currency: prefs.currency });
+      if (prefs.step) dispatch({ type: "step", step: prefs.step });
+      guest = JSON.parse(localStorage.getItem(GUEST_KEY) ?? "{}");
     } catch {
       /* ignore broken saves */
     }
+    api
+      .me()
+      .then((res) => {
+        if (!live) return;
+        setDbReady(res.db);
+        if (res.user && res.player) {
+          setUser(res.user);
+          dispatch({ type: "load", game: fromServer(res.player, res.user) });
+        } else if (guest.balanceCents) {
+          dispatch({ type: "load", game: { ...guest, signedUp: false, adultAllowed: false } });
+        }
+      })
+      .catch(() => {
+        if (live && guest.balanceCents) dispatch({ type: "load", game: { ...guest, signedUp: false } });
+      })
+      .finally(() => live && setLoaded(true));
+    return () => {
+      live = false;
+    };
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state]);
-
-  const ownedGroups = useMemo(() => {
-    const g = new Set<string>();
-    for (const id of Object.keys(state.owned)) {
-      const o = items.get(Number(id))?.o;
-      if (o) g.add(o);
+    if (!loaded) return;
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ currency: state.currency, step: state.step }));
+    if (!user) {
+      const { balanceCents, owned, today } = state;
+      localStorage.setItem(GUEST_KEY, JSON.stringify({ balanceCents, owned, today }));
     }
-    return g;
-  }, [state.owned, items]);
+  }, [state, user, loaded]);
 
-  const buy = useCallback(
-    (item: Item, want: number) => {
-      const res = buyLimit(state, item, want, ownedGroups);
-      if (res.qty > 0) dispatch({ type: "buy", item, qty: res.qty });
-      return res;
+  const settle = useCallback(() => {
+    const u = userRef.current;
+    if (inFlight.current === 0 && queue.current.size === 0 && latest.current && u) {
+      dispatch({ type: "load", game: fromServer(latest.current, u) });
+    }
+  }, []);
+
+  const flush = useCallback(() => {
+    timer.current = null;
+    const batch = [...queue.current.entries()];
+    queue.current.clear();
+    for (const [itemId, p] of batch) {
+      for (const side of ["buy", "sell"] as const) {
+        if (p[side] <= 0) continue;
+        inFlight.current++;
+        api
+          .trade(itemId, side, p[side])
+          .then((res) => {
+            if (!latest.current || res.player.version > latest.current.version) latest.current = res.player;
+            setSyncError(null);
+          })
+          .catch((e: Error) => {
+            setSyncError(e.message);
+            return api.me().then((r) => {
+              if (r.player) latest.current = r.player;
+            });
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            inFlight.current--;
+            settle();
+          });
+      }
+    }
+  }, [settle]);
+
+  const enqueue = useCallback(
+    (itemId: number, side: "buy" | "sell", qty: number) => {
+      const p = queue.current.get(itemId) ?? { buy: 0, sell: 0 };
+      p[side] += qty;
+      queue.current.set(itemId, p);
+      timer.current ??= setTimeout(flush, 250);
     },
+    [flush],
+  );
+
+  const ownedGroups = useMemo(() => ownedGroupsOf(state.owned, items), [state.owned, items]);
+
+  const limitFor = useCallback(
+    (item: Item, want: number) => buyLimit(state, item, want, ownedGroups),
     [state, ownedGroups],
   );
 
-  const sell = useCallback((item: Item, qty: number) => dispatch({ type: "sell", item, qty }), []);
-
-  const api = useMemo(
-    () => ({ state, spent: spentOf(state), ownedGroups, buy, sell, dispatch }),
-    [state, ownedGroups, buy, sell],
+  const buy = useCallback(
+    (item: Item, want: number) => {
+      const s = stateRef.current;
+      const res = buyLimit(s, item, want, ownedGroupsOf(s.owned, items));
+      if (res.qty > 0) {
+        // Keep the ref current so held buttons see the new balance before React re-renders.
+        stateRef.current = reducer(s, { type: "buy", item, qty: res.qty });
+        dispatch({ type: "buy", item, qty: res.qty });
+        if (userRef.current) enqueue(item.i, "buy", res.qty);
+      }
+      return res;
+    },
+    [items, enqueue],
   );
-  return <GameContext.Provider value={api}>{children}</GameContext.Provider>;
+
+  const sell = useCallback(
+    (item: Item, want: number) => {
+      const s = stateRef.current;
+      const qty = Math.min(s.owned[item.i] ?? 0, want);
+      if (qty > 0) {
+        stateRef.current = reducer(s, { type: "sell", item, qty });
+        dispatch({ type: "sell", item, qty });
+        if (userRef.current) enqueue(item.i, "sell", qty);
+      }
+      return qty;
+    },
+    [enqueue],
+  );
+
+  const reset = useCallback(() => {
+    dispatch({ type: "reset" });
+    if (userRef.current) {
+      api
+        .reset()
+        .then((res) => {
+          latest.current = res.player;
+          settle();
+        })
+        .catch((e: Error) => setSyncError(e.message));
+    }
+  }, [settle]);
+
+  const signedIn = useCallback(async (u: PublicUser, player: PublicPlayer | null) => {
+    const guest = stateRef.current;
+    setUser(u);
+    userRef.current = u;
+    let p = player ?? (await api.me()).player;
+    if (p && Object.keys(p.owned).length === 0 && !p.importedGuest && Object.keys(guest.owned).length > 0) {
+      try {
+        p = (await api.importGuest(guest.owned)).player;
+      } catch {
+        /* keep the fresh account if the guest save can't be moved */
+      }
+    }
+    localStorage.removeItem(GUEST_KEY);
+    if (p) {
+      latest.current = p;
+      dispatch({ type: "load", game: fromServer(p, u) });
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    await api.logout().catch(() => undefined);
+    setUser(null);
+    userRef.current = null;
+    latest.current = null;
+    dispatch({ type: "load", game: freshGame() });
+  }, []);
+
+  const value = useMemo<GameApi>(
+    () => ({
+      state,
+      balance: state.balanceCents / 100,
+      spent: (fortuneCents - state.balanceCents) / 100,
+      user,
+      dbReady,
+      syncError,
+      ownedGroups,
+      limitFor,
+      buy,
+      sell,
+      reset,
+      signedIn,
+      logout,
+      dispatch,
+    }),
+    [state, user, dbReady, syncError, ownedGroups, limitFor, buy, sell, reset, signedIn, logout],
+  );
+  return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }
 
 export function useGame() {

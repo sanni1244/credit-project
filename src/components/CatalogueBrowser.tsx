@@ -4,7 +4,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "rea
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import type { Catalogue } from "@/lib/catalogue";
 import type { Item } from "@/lib/catalogue-types";
-import { buyLimit, useGame } from "@/lib/game";
+import { useGame } from "@/lib/game";
 import { GAME } from "@/config/game";
 import { ItemCard } from "./ItemCard";
 
@@ -38,7 +38,7 @@ function useListLayout(el: HTMLDivElement | null) {
 
 export function CatalogueBrowser({ catalogue, onBlocked }: { catalogue: Catalogue; onBlocked: (r: string) => void }) {
   const game = useGame();
-  const { state, ownedGroups } = game;
+  const { state, balance, limitFor } = game;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(-1);
   const [band, setBand] = useState<(typeof PRICE_BANDS)[number]["id"]>("all");
@@ -47,7 +47,7 @@ export function CatalogueBrowser({ catalogue, onBlocked }: { catalogue: Catalogu
   const [affordableOnly, setAffordableOnly] = useState(false);
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
 
-  const showAdult = GAME.adultCategoryEnabled && state.signedUp && state.ageVerified;
+  const showAdult = GAME.adultCategoryEnabled && state.adultAllowed;
 
   const visibleCategories = useMemo(
     () =>
@@ -67,12 +67,12 @@ export function CatalogueBrowser({ catalogue, onBlocked }: { catalogue: Catalogu
         it.p >= min &&
         it.p < max &&
         (!ownedOnly || (state.owned[it.i] ?? 0) > 0) &&
-        (!affordableOnly || it.p <= state.balance) &&
+        (!affordableOnly || it.p <= balance) &&
         words.every((w) => it.search.includes(w)),
     );
     out.sort((a, b) => (sort === "name" ? a.n.localeCompare(b.n) : sort === "price-asc" ? a.p - b.p : b.p - a.p));
     return out;
-  }, [catalogue, deferredQuery, category, band, sort, ownedOnly, affordableOnly, showAdult, state.owned, state.balance]);
+  }, [catalogue, deferredQuery, category, band, sort, ownedOnly, affordableOnly, showAdult, state.owned, balance]);
 
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
   const { cols, offsetTop } = useListLayout(listEl);
@@ -84,14 +84,16 @@ export function CatalogueBrowser({ catalogue, onBlocked }: { catalogue: Catalogu
     scrollMargin: offsetTop,
   });
 
+  const { buy, sell } = game;
   const onBuy = useCallback(
-    (item: Item) => {
-      const res = game.buy(item, state.step);
-      if (res.reason === "signup-gate" || res.reason === "signup") onBlocked("signup");
+    (item: Item, qty: number) => {
+      const res = buy(item, qty);
+      if (res.qty === 0 && (res.reason === "signup-gate" || res.reason === "signup")) onBlocked("signup");
+      return res.qty;
     },
-    [game, state.step, onBlocked],
+    [buy, onBlocked],
   );
-  const onSell = useCallback((item: Item) => game.sell(item, state.step), [game, state.step]);
+  const onSell = useCallback((item: Item, qty: number) => sell(item, qty), [sell]);
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 pb-24">
@@ -167,7 +169,7 @@ export function CatalogueBrowser({ catalogue, onBlocked }: { catalogue: Catalogu
             }}
           >
             {filtered.slice(row.index * cols, row.index * cols + cols).map((item) => {
-              const lim = buyLimit(state, item, state.step, ownedGroups);
+              const lim = limitFor(item, state.step);
               return (
                 <ItemCard
                   key={item.i}

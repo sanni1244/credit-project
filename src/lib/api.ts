@@ -1,0 +1,46 @@
+"use client";
+
+export type PublicUser = { name: string; email: string; adultOk: boolean; isAdmin: boolean };
+export type PublicPlayer = {
+  balanceCents: number;
+  owned: Record<string, number>;
+  today: { day: string; counts: Record<string, number> };
+  version: number;
+  importedGuest: boolean;
+};
+export type VisitorStats = {
+  now: number;
+  today: number;
+  week: number;
+  month: number;
+  allTime: number;
+  players: number;
+  countingEnabled: boolean;
+};
+
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.message ?? "Something went wrong. Try again.");
+  return data as T;
+}
+
+export const api = {
+  me: () => call<{ user: PublicUser | null; player: PublicPlayer | null; db: boolean }>("/api/me"),
+  signup: (b: { email: string; password: string; name: string }) => call<{ user: PublicUser }>("/api/auth/signup", b),
+  login: (b: { email: string; password: string }) => call<{ user: PublicUser }>("/api/auth/login", b),
+  logout: () => call<object>("/api/auth/logout", {}),
+  trade: (itemId: number, side: "buy" | "sell", qty: number) =>
+    call<{ qty: number; player: PublicPlayer }>("/api/game/trade", { itemId, side, qty }),
+  reset: () => call<{ player: PublicPlayer }>("/api/game/reset", {}),
+  importGuest: (owned: Record<string, number>) => call<{ player: PublicPlayer }>("/api/game/import", { owned }),
+  heartbeat: (visitorId: string) => call<object>("/api/heartbeat", { visitorId }),
+  adminStats: () => call<{ stats: VisitorStats }>("/api/admin/stats"),
+  adminSettings: (countingEnabled: boolean) => call<{ stats: VisitorStats }>("/api/admin/settings", { countingEnabled }),
+};

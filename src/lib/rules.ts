@@ -1,0 +1,62 @@
+// Buy rules shared by the browser and the server, so both agree on what is allowed.
+import { GAME } from "@/config/game";
+import type { RawItem } from "./catalogue-types";
+
+export type BlockReason = "signup" | "signup-gate" | "owned" | "cap" | "funds" | "group" | "adult";
+
+export type RuleState = {
+  balanceCents: number;
+  owned: Record<string, number>;
+  today: { day: string; counts: Record<string, number> };
+  signedUp: boolean;
+  adultAllowed: boolean;
+};
+
+export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
+export const priceCents = (item: Pick<RawItem, "p">) => Math.round(item.p * 100);
+export const fortuneCents = Math.round(GAME.fortuneUsd * 100);
+export const gateCents = Math.round(GAME.signupGateUsd * 100);
+
+/** How many of `item` can be bought now (up to `want`), and why not more. */
+export function buyLimit(
+  s: RuleState,
+  item: RawItem,
+  want: number,
+  ownedGroups: Set<string>,
+): { qty: number; reason?: BlockReason } {
+  if (item.a && !(GAME.adultCategoryEnabled && s.adultAllowed)) return { qty: 0, reason: "adult" };
+  if (item.l && !s.signedUp) return { qty: 0, reason: "signup" };
+  const have = s.owned[item.i] ?? 0;
+  if (item.o && have === 0 && ownedGroups.has(item.o)) return { qty: 0, reason: "group" };
+
+  const cost = priceCents(item);
+  let qty = Math.max(0, Math.floor(want));
+  let reason: BlockReason | undefined;
+  const cap = (n: number, r: BlockReason) => {
+    if (n < qty) {
+      qty = Math.max(0, n);
+      reason = r;
+    }
+  };
+
+  if (item.u) cap(1 - have, "owned");
+  if (item.d) {
+    const boughtToday = s.today.day === dayKey() ? (s.today.counts[item.i] ?? 0) : 0;
+    cap(item.d - boughtToday, "cap");
+  }
+  if (cost > 0) cap(Math.floor(s.balanceCents / cost), "funds");
+  if (!s.signedUp && cost > 0) {
+    const room = gateCents - (fortuneCents - s.balanceCents);
+    cap(Math.floor(room / cost), "signup-gate");
+  }
+  return { qty, reason: qty < want ? reason : undefined };
+}
+
+export function ownedGroupsOf(owned: Record<string, number>, byId: Map<number, RawItem>) {
+  const g = new Set<string>();
+  for (const id of Object.keys(owned)) {
+    const o = byId.get(Number(id))?.o;
+    if (o && owned[id] > 0) g.add(o);
+  }
+  return g;
+}

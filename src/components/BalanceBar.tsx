@@ -4,8 +4,8 @@ import { GAME } from "@/config/game";
 import { money, moneyFull } from "@/lib/format";
 import { useGame } from "@/lib/game";
 
-export function BalanceBar({ onReceipt }: { onReceipt: () => void }) {
-  const { state, spent, dispatch } = useGame();
+export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; onAccount: () => void }) {
+  const { state, balance, spent, user, dispatch } = useGame();
   const pct = Math.min(100, (spent / GAME.fortuneUsd) * 100);
 
   return (
@@ -14,7 +14,7 @@ export function BalanceBar({ onReceipt }: { onReceipt: () => void }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-wide text-emerald-100">Money left</p>
           <p className="truncate font-mono text-2xl font-bold tabular-nums sm:text-3xl" aria-live="polite">
-            {moneyFull(state.balance, state.currency)}
+            {moneyFull(balance, state.currency)}
           </p>
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -44,6 +44,13 @@ export function BalanceBar({ onReceipt }: { onReceipt: () => void }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={onAccount}
+            className="max-w-32 truncate rounded-full border border-white/30 px-3 py-1 hover:bg-white/10"
+          >
+            {user ? user.name : "Log in"}
+          </button>
           <button
             type="button"
             onClick={onReceipt}
