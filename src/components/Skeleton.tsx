@@ -1,5 +1,5 @@
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div aria-hidden className={`rounded-md bg-zinc-200 motion-safe:animate-pulse dark:bg-zinc-800 ${className}`} />;
+  return <div aria-hidden className={`shimmer rounded-md bg-zinc-200 dark:bg-zinc-800 ${className}`} />;
 }
 
 export function Spinner({ className = "h-4 w-4", label }: { className?: string; label?: string }) {

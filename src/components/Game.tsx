@@ -1,14 +1,19 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import dynamic from "next/dynamic";
+import { AnimatePresence } from "motion/react";
+import { useCallback, useEffect, useState } from "react";
 import { GameProvider, useGame } from "@/lib/game";
 import { useHeartbeat } from "@/lib/use-heartbeat";
-import { AuthDialog } from "./AuthDialog";
 import { BalanceBar } from "./BalanceBar";
 import { CatalogueBrowser } from "./CatalogueBrowser";
 import { Providers } from "./Providers";
-import { Receipt } from "./Receipt";
-import { SignupGate } from "./SignupGate";
+import { Toast } from "./Toast";
+
+// Dialogs load only when first opened, keeping the first page light.
+const AuthDialog = dynamic(() => import("./AuthDialog"), { ssr: false });
+const Receipt = dynamic(() => import("./Receipt"), { ssr: false });
+const SignupGate = dynamic(() => import("./SignupGate"), { ssr: false });
 
 export function Game() {
   useHeartbeat(true);
@@ -26,27 +31,41 @@ function GameScreen() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [auth, setAuth] = useState<null | "signup" | "login">(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const onBlocked = useCallback(() => setGateOpen(true), []);
+  const clearToast = useCallback(() => setDismissed(syncError), [syncError]);
+  const toast = syncError && syncError !== dismissed ? "That last change didn't save, so your balance was refreshed." : null;
+
+  // Warm up the dialog code when the browser is idle.
+  useEffect(() => {
+    const warm = () => {
+      import("./AuthDialog");
+      import("./Receipt");
+      import("./SignupGate");
+    };
+    const id = setTimeout(warm, 1500);
+    return () => clearTimeout(id);
+  }, []);
 
   return (
     <>
       <BalanceBar onReceipt={() => setReceiptOpen(true)} onAccount={() => setAuth("login")} />
-      {syncError && (
-        <p role="status" className="bg-rose-100 px-4 py-1 text-center text-xs text-rose-900">
-          {syncError} Your balance was refreshed from the server.
-        </p>
-      )}
       <CatalogueBrowser onBlocked={onBlocked} />
-      <Receipt open={receiptOpen} onClose={() => setReceiptOpen(false)} />
-      <SignupGate
-        open={gateOpen}
-        onClose={() => setGateOpen(false)}
-        onSignUp={() => {
-          setGateOpen(false);
-          setAuth("signup");
-        }}
-      />
-      {auth && <AuthDialog key={auth} open initialMode={auth} onClose={() => setAuth(null)} />}
+      <AnimatePresence>
+        {receiptOpen && <Receipt key="receipt" onClose={() => setReceiptOpen(false)} />}
+        {gateOpen && (
+          <SignupGate
+            key="gate"
+            onClose={() => setGateOpen(false)}
+            onSignUp={() => {
+              setGateOpen(false);
+              setAuth("signup");
+            }}
+          />
+        )}
+        {auth && <AuthDialog key={`auth-${auth}`} initialMode={auth} onClose={() => setAuth(null)} />}
+      </AnimatePresence>
+      <Toast message={toast} onDone={clearToast} />
     </>
   );
 }

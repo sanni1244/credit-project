@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { AnimatePresence, m } from "motion/react";
+import { GAME } from "@/config/game";
+import { money } from "@/lib/format";
 import { itemStore, useCategories, useItemPages, useItemStoreVersion, type ItemFilters } from "@/lib/catalogue";
 import type { Item, ItemSort } from "@/lib/catalogue-types";
-import { useGame } from "@/lib/game";
+import { useGame, type BlockReason } from "@/lib/game";
 import { ItemCard } from "./ItemCard";
 import { ItemCardSkeleton, Skeleton, Spinner } from "./Skeleton";
 
@@ -53,7 +56,7 @@ function roundDown(n: number) {
 
 export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void }) {
   const game = useGame();
-  const { state, balance, limitFor, buy, sell } = game;
+  const { state, balance, spent, limitFor, buy, sell } = game;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | undefined>();
   const [band, setBand] = useState<(typeof PRICE_BANDS)[number]["id"]>("all");
@@ -129,6 +132,13 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
     [buy, onBlocked],
   );
   const onSell = useCallback((item: Item, qty: number) => sell(item, qty), [sell]);
+  const onLocked = useCallback(
+    (reason: BlockReason) => {
+      if (reason === "signup" || reason === "signup-gate") onBlocked("signup");
+    },
+    [onBlocked],
+  );
+  const guestShare = state.signedUp ? 0 : spent / GAME.signupGateUsd;
 
   const select = "rounded-lg border border-black/15 bg-white px-2 py-2 text-sm dark:border-white/15 dark:bg-zinc-900";
 
@@ -186,6 +196,33 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
                 <CategoryChip key={name} active={category === name} onClick={() => setCategory(name)} label={`${name} ${count}`} />
               ))}
         </nav>
+        <AnimatePresence initial={false}>
+          {guestShare >= 0.5 && (
+            <m.div
+              key="guest"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-600/15 dark:bg-emerald-950/60 dark:text-emerald-100">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate">
+                    {guestShare >= 1
+                      ? `You've used your ${money(GAME.signupGateUsd, state.currency)} guest limit.`
+                      : `${money(Math.max(0, GAME.signupGateUsd - spent), state.currency)} left before sign-up.`}
+                  </p>
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-emerald-600/15">
+                    <m.div className="h-full rounded-full bg-emerald-600" animate={{ width: `${Math.min(100, guestShare * 100)}%` }} />
+                  </div>
+                </div>
+                <button type="button" onClick={() => onBlocked("signup")} className="shrink-0 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">
+                  Sign up
+                </button>
+              </div>
+            </m.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {firstLoad ? (
@@ -197,7 +234,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
       ) : (
         <div
           ref={setListEl}
-          className={`relative mt-2 transition-opacity ${pages.isPlaceholderData ? "opacity-60" : ""}`}
+          className={`relative mt-2 transition-[opacity,filter] duration-300 ${pages.isPlaceholderData ? "opacity-60 blur-[1px]" : ""}`}
           style={{ height: virtualizer.getTotalSize() }}
         >
           {virtualRows.map((row) => (
@@ -224,6 +261,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
                     step={state.step}
                     onBuy={onBuy}
                     onSell={onSell}
+                    onLocked={onLocked}
                   />
                 );
               })}
@@ -239,8 +277,8 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
         </div>
       )}
       {pages.isError && !ownedOnly && (
-        <p className="py-8 text-center text-rose-600">
-          Couldn&apos;t load items.{" "}
+        <p className="py-8 text-center text-zinc-500">
+          The shop didn&apos;t load this time.{" "}
           <button type="button" className="underline" onClick={() => pages.refetch()}>
             Try again
           </button>
@@ -259,13 +297,14 @@ function CategoryChip({ active, onClick, label }: { active: boolean; onClick: ()
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs ${
+      className={`relative shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition-colors ${
         active
-          ? "border-emerald-600 bg-emerald-600 text-white"
+          ? "border-transparent text-white"
           : "border-black/15 bg-white hover:border-emerald-600 dark:border-white/15 dark:bg-zinc-900"
       }`}
     >
-      {label}
+      {active && <m.span layoutId="category-pill" className="absolute inset-0 rounded-full bg-emerald-600" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+      <span className="relative">{label}</span>
     </button>
   );
 }

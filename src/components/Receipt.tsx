@@ -2,13 +2,13 @@
 
 import { itemStore, useItemStoreVersion } from "@/lib/catalogue";
 import { Skeleton } from "./Skeleton";
+import { Modal } from "./Motion";
 import { money } from "@/lib/format";
 import { useGame } from "@/lib/game";
 
-export function Receipt({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Receipt({ onClose }: { onClose: () => void }) {
   const { state, spent, reset } = useGame();
   useItemStoreVersion();
-  if (!open) return null;
   const entries = Object.entries(state.owned);
   const loading = entries.filter(([id]) => !itemStore.get(Number(id))).length;
   const lines = entries
@@ -17,16 +17,9 @@ export function Receipt({ open, onClose }: { open: boolean; onClose: () => void 
     .sort((a, b) => b.item.p * b.qty - a.item.p * a.qty);
 
   return (
-    <div className="fixed inset-0 z-30 flex justify-end bg-black/40" onClick={onClose}>
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your receipt"
-        onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-sm flex-col bg-white shadow-xl dark:bg-zinc-900"
-      >
+    <Modal onClose={onClose} labelledBy="receipt-title" side="right">
         <div className="flex items-center justify-between border-b border-black/10 p-4 dark:border-white/10">
-          <h2 className="text-lg font-bold">Your receipt</h2>
+          <h2 id="receipt-title" className="text-lg font-bold">Your receipt</h2>
           <button type="button" onClick={onClose} className="rounded px-2 py-1 hover:bg-black/5" aria-label="Close">
             ✕
           </button>
@@ -63,7 +56,6 @@ export function Receipt({ open, onClose }: { open: boolean; onClose: () => void 
             Start over
           </button>
         </div>
-      </aside>
-    </div>
+    </Modal>
   );
 }

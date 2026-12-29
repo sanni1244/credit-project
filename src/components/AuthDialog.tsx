@@ -1,20 +1,20 @@
 "use client";
 
+import { AnimatePresence, m } from "motion/react";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useGame } from "@/lib/game";
 import { Spinner } from "./Skeleton";
+import { Modal } from "./Motion";
 
 type Mode = "signup" | "login";
 
-export function AuthDialog({ open, initialMode, onClose }: { open: boolean; initialMode: Mode; onClose: () => void }) {
+export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode; onClose: () => void }) {
   const { user, dbReady, signedIn, logout } = useGame();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!open) return null;
-
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -38,14 +38,7 @@ export function AuthDialog({ open, initialMode, onClose }: { open: boolean; init
     "mt-1 w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/50 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900"
-      >
+    <Modal onClose={onClose} labelledBy="auth-title">
         {user ? (
           <div className="text-center">
             <h2 id="auth-title" className="text-xl font-bold">
@@ -104,11 +97,19 @@ export function AuthDialog({ open, initialMode, onClose }: { open: boolean; init
                 className={input}
               />
             </label>
-            {error && (
-              <p role="alert" className="mt-3 text-sm text-rose-600">
-                {error}
-              </p>
-            )}
+            <AnimatePresence>
+              {error && (
+                <m.p
+                  role="alert"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-3 overflow-hidden rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                >
+                  {error}
+                </m.p>
+              )}
+            </AnimatePresence>
             <button
               type="submit"
               disabled={busy}
@@ -129,7 +130,6 @@ export function AuthDialog({ open, initialMode, onClose }: { open: boolean; init
             </button>
           </form>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

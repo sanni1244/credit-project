@@ -3,7 +3,9 @@
 import { GAME } from "@/config/game";
 import { money, moneyFull } from "@/lib/format";
 import { useGame } from "@/lib/game";
+import { m } from "motion/react";
 import { Spinner } from "./Skeleton";
+import { AnimatedNumber } from "./Motion";
 
 export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; onAccount: () => void }) {
   const { state, balance, spent, user, ready, syncing, dispatch } = useGame();
@@ -16,7 +18,7 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
           <p className="text-xs uppercase tracking-wide text-emerald-100">Money left</p>
           {ready ? (
             <p className="flex items-center gap-2 truncate font-mono text-2xl font-bold tabular-nums sm:text-3xl" aria-live="polite">
-              {moneyFull(balance, state.currency)}
+              <AnimatedNumber value={balance} format={(n) => moneyFull(Math.round(n), state.currency)} />
               {syncing && <Spinner className="h-4 w-4 text-emerald-200" label="Saving" />}
             </p>
           ) : (
@@ -67,7 +69,7 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
         </div>
       </div>
       <div className="h-1.5 bg-emerald-900/50" aria-hidden>
-        <div className="h-full bg-amber-300 transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        <m.div className="h-full bg-amber-300" initial={false} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 140, damping: 26 }} />
       </div>
       <p className="sr-only">
         Spent {money(spent, state.currency)}, {pct.toFixed(4)} percent of the fortune

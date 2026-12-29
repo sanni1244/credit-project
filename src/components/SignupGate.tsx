@@ -3,19 +3,13 @@
 import { GAME } from "@/config/game";
 import { money } from "@/lib/format";
 import { useGame } from "@/lib/game";
+import { Modal } from "./Motion";
 
-export function SignupGate({ open, onClose, onSignUp }: { open: boolean; onClose: () => void; onSignUp: () => void }) {
+export default function SignupGate({ onClose, onSignUp }: { onClose: () => void; onSignUp: () => void }) {
   const { state } = useGame();
-  if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/50 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="gate-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl dark:bg-zinc-900"
-      >
+    <Modal onClose={onClose} labelledBy="gate-title">
+      <div className="text-center">
         <h2 id="gate-title" className="text-xl font-bold">
           You&apos;ve spent {money(GAME.signupGateUsd, state.currency)}
         </h2>
@@ -29,6 +23,6 @@ export function SignupGate({ open, onClose, onSignUp }: { open: boolean; onClose
           Not now
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }
