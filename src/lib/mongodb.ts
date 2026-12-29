@@ -1,8 +1,8 @@
 import "server-only";
 import { MongoClient } from "mongodb";
 
-// Set MONGODB_URI in .env.local (never commit it). Without it, the game runs on local storage only.
-const uri = process.env.MONGODB_URI;
+// Set MONGODB_URI (or Vercel's MYKEY_MONGODB_URI) in .env.local (never commit it). Without it, the game runs on local storage only.
+const uri = process.env.MONGODB_URI ?? process.env.MYKEY_MONGODB_URI;
 const globalForMongo = globalThis as unknown as { _mongo?: Promise<MongoClient> };
 
 export function getMongo(): Promise<MongoClient> | null {

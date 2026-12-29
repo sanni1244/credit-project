@@ -39,7 +39,7 @@ World president term: 7 days (decided 29 Dec 2026).
 
 ## MongoDB
 
-Copy `.env.example` to `.env.local` and set `MONGODB_URI` yourself. Never commit it.
+On Vercel the MongoDB integration sets `MYKEY_MONGODB_URI`. Locally, run `vercel env pull .env.local` or copy `.env.example` to `.env.local`. Never commit it.
 
 ## Next up
 
