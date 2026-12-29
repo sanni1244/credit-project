@@ -1,6 +1,7 @@
 "use client";
 
 import { Tooltip } from "./ui/Tooltip";
+import { CategoryIcon } from "./CategoryIcon";
 import { AnimatePresence, m } from "motion/react";
 import { memo } from "react";
 import type { Item } from "@/lib/catalogue-types";
@@ -64,7 +65,10 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
       }`}
     >
       <div className="min-w-0">
-        <p className="truncate text-[11px] uppercase tracking-wide text-zinc-500">{item.category}</p>
+        <div className="mb-1.5 flex items-center gap-2">
+          <CategoryIcon name={item.category} />
+          <p className="min-w-0 truncate text-[11px] uppercase tracking-wide text-zinc-500">{item.category}</p>
+        </div>
         <h3 className="line-clamp-2 text-sm font-semibold leading-snug">
           {item.n}
         </h3>

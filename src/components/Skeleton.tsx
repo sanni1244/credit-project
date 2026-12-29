@@ -16,9 +16,12 @@ export function Spinner({ className = "h-4 w-4", label }: { className?: string; 
 
 export function ItemCardSkeleton() {
   return (
-    <div className="flex h-[176px] flex-col justify-between rounded-xl border border-black/10 bg-white p-3 dark:border-white/10 dark:bg-zinc-900">
+    <div className="flex h-[200px] flex-col justify-between rounded-xl border border-black/10 bg-white p-3 dark:border-white/10 dark:bg-zinc-900">
       <div className="space-y-2">
-        <Skeleton className="h-2.5 w-20" />
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-9 w-9 rounded-xl" />
+          <Skeleton className="h-2.5 w-20" />
+        </div>
         <Skeleton className="h-3.5 w-full" />
         <Skeleton className="h-3.5 w-2/3" />
         <Skeleton className="mt-1 h-4 w-16 bg-emerald-100 dark:bg-emerald-950" />

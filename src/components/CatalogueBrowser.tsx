@@ -1,6 +1,7 @@
 "use client";
 
 import { Select } from "./ui/Select";
+import { CategoryIcon } from "./CategoryIcon";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { AnimatePresence, m } from "motion/react";
@@ -20,7 +21,7 @@ const PRICE_BANDS = [
   { id: "t", label: "Over $1B", min: 1e9, max: undefined },
 ] as const;
 
-const ROW_HEIGHT = 176;
+const ROW_HEIGHT = 200;
 const GAP = 12;
 
 function useListLayout(el: HTMLDivElement | null) {
@@ -473,6 +474,11 @@ function CategoryChip({ active, onClick, label, count }: { active: boolean; onCl
           className="absolute inset-0 rounded-full bg-gradient-to-b from-emerald-500 to-emerald-700 shadow-[0_4px_12px_-4px_rgb(4_120_87/0.6)]"
           transition={{ type: "spring", stiffness: 500, damping: 38 }}
         />
+      )}
+      {count !== undefined && (
+        <span className="relative">
+          <CategoryIcon name={label} plain />
+        </span>
       )}
       <span className="relative">{label}</span>
       {count !== undefined && (
