@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Spend Elon Musk's Money (working title)
 
-## Getting Started
+A web game: spend a $944B fortune on 5,000 real, priced things. Private, work in progress.
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`npm run dev` and `npm run build` first run `npm run catalogue`, which turns the CSV in `data/` into `public/catalogue.json` (loaded once by the browser, about 70 KB gzipped for 5,000 items).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## The catalogue
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Put the full research catalogue at `data/item-catalogue.csv` (5,014 items, same columns as `data/sample-catalogue.csv`).
+- Without it, the game uses the 50-item sample and shows a yellow notice.
 
-## Learn More
+## What works now (Free Spend)
 
-To learn more about Next.js, take a look at the following resources:
+- Balance bar with progress, $ / ₦ toggle (₦1,398.68 per $, 16 Dec 2026), x1 / x10 / x100 buying
+- Fast browsing: search, category chips with counts, price bands, sort, "I can afford it", "Things I own", virtualised grid (TanStack Virtual) so 5,000 cards stay smooth
+- Spend flow: buy, sell back at full price, receipt drawer, start over, saved in localStorage
+- Rules from the catalogue: unique items, `daily_cap` per item per day, `locked_until_signup`, one item per `own_group`, 18+ items hidden (`age_gate`)
+- $10B guest limit with a sign-up prompt (sign-up is a test-only placeholder until auth exists)
+- `/api/health` checks MongoDB when `MONGODB_URI` is set
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Game rules
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+All rules are in `src/config/game.ts`. Three are defaults until decided:
 
-## Deploy on Vercel
+| Rule | Default | Other option |
+| --- | --- | --- |
+| Free 10-minute Rush for guests before the $10B sign-up | yes (`guestFreeRush: true`) | no |
+| How often a player can hold the Presidency | once at a time, 30-day cooldown | once ever |
+| What the world president changes | one category per term | every price |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+World president term: 7 days (decided 29 Dec 2026).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## MongoDB
+
+Copy `.env.example` to `.env.local` and set `MONGODB_URI` yourself. Never commit it.
+
+## Next up
+
+1. 10-minute Rush mode (timer, rules in `GAME.rush`)
+2. Real sign-up and saving players to MongoDB
+3. Saint or Villain meters (good / bad points are already in the catalogue)
+4. Admin visitor dashboard
