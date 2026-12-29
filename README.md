@@ -25,7 +25,8 @@ npm run dev        # http://localhost:3000
 - Guests play on this device up to $10B, then sign up; their purchases move into the new account
 - Accounts: email and password (scrypt hashes), httpOnly session cookies, log out
 - Signed-in players are saved in MongoDB; every buy and sell is re-checked on the server
-- Admin visitor dashboard at `/admin`: on the site now, today, 7 days, 30 days, all time, accounts, and a switch to stop counting
+- Admin dashboard at `/admin` (accounts listed in `ADMIN_EMAILS`): visitors now, today, 7 days, 30 days, all time, accounts, a switch to stop counting, and an item editor to change prices, hide items or add new ones
+- Items live in MongoDB (`items` collection), seeded once from `data/item-catalogue.csv`; the shop loads 40 at a time with server search, filters and cursor paging, cached on Vercel's network, the server and the browser
 
 ## Security
 
