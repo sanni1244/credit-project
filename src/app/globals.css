@@ -137,6 +137,8 @@ html[data-locked="1"] {
   border-radius: 8px;
 }
 
+/* Shared field and button styles live in the components layer so Tailwind utilities (pl-9 and so on) can override them. */
+@layer components {
 /* Text fields */
 .field {
   width: 100%;
@@ -183,6 +185,27 @@ html[data-locked="1"] {
     color: rgb(161 161 170);
   }
 }
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: transform 0.12s, background-color 0.15s, opacity 0.15s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.55;
+}
+
+}
+
 /* Browser extras inside fields: search clear "x", number spinners, autofill yellow. */
 input[type="search"]::-webkit-search-decoration,
 input[type="search"]::-webkit-search-cancel-button,
@@ -210,25 +233,6 @@ input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px var(--background) inset;
   caret-color: var(--foreground);
   transition: background-color 9999s;
-}
-
-/* Buttons */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.75rem;
-  padding: 0.55rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  transition: transform 0.12s, background-color 0.15s, opacity 0.15s;
-}
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.btn:disabled {
-  opacity: 0.55;
 }
 
 /* Skip link: hidden until a keyboard user tabs to it. */
