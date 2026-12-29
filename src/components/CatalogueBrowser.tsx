@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "./ui/Checkbox";
+import { Select } from "./ui/Select";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { AnimatePresence, m } from "motion/react";
@@ -140,21 +142,27 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
   );
   const guestShare = state.signedUp ? 0 : spent / GAME.signupGateUsd;
 
-  const select = "rounded-lg border border-black/15 bg-white px-2 py-2 text-sm dark:border-white/15 dark:bg-zinc-900";
-
   return (
     <section className="mx-auto w-full max-w-6xl px-4 pb-24">
       <div className="sticky top-[76px] z-10 -mx-4 space-y-2 bg-zinc-50/95 px-4 py-3 backdrop-blur dark:bg-zinc-950/95">
         <div className="flex flex-wrap gap-2">
           <label className="relative min-w-48 flex-1">
             <span className="sr-only">Search items</span>
+            <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400">
+              <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path d="m13.2 13.2 3.3 3.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
             <input
               type="search"
+              role="searchbox"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
               value={query}
               maxLength={60}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search thousands of items"
-              className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 pr-9 text-sm dark:border-white/15 dark:bg-zinc-900"
+              className="field pl-9 pr-9"
             />
             {(query.trim().toLowerCase() !== q || (pages.isFetching && !isFetchingNextPage)) && (
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400">
@@ -162,33 +170,37 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
               </span>
             )}
           </label>
-          <select aria-label="Price range" value={band} onChange={(e) => setBand(e.target.value as typeof band)} className={select}>
-            {PRICE_BANDS.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.label}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as ItemSort)} className={select}>
-            <option value="price-asc">Cheapest first</option>
-            <option value="price-desc">Priciest first</option>
-            <option value="name">A to Z</option>
-          </select>
+          <Select
+            label="Price range"
+            value={band}
+            onChange={setBand}
+            options={PRICE_BANDS.map((b) => ({ value: b.id, label: b.label }))}
+            className="min-w-36"
+          />
+          <Select<ItemSort>
+            label="Sort"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "price-asc", label: "Cheapest first" },
+              { value: "price-desc", label: "Priciest first" },
+              { value: "name", label: "A to Z" },
+            ]}
+            className="min-w-36"
+          />
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-1">
-            <input type="checkbox" checked={affordableOnly} onChange={(e) => setAffordableOnly(e.target.checked)} />
+          <Checkbox checked={affordableOnly} onChange={(e) => setAffordableOnly(e.target.checked)}>
             I can afford it
-          </label>
-          <label className="flex items-center gap-1">
-            <input type="checkbox" checked={ownedOnly} onChange={(e) => setOwnedOnly(e.target.checked)} />
+          </Checkbox>
+          <Checkbox checked={ownedOnly} onChange={(e) => setOwnedOnly(e.target.checked)}>
             Things I own
-          </label>
+          </Checkbox>
           <span className="ml-auto text-zinc-500">
             {firstLoad ? <Skeleton className="h-4 w-20" /> : total !== null ? `${total.toLocaleString()} items` : `${listed.length.toLocaleString()}+ items`}
           </span>
         </div>
-        <nav aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <nav aria-label="Categories" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           <CategoryChip active={!category} onClick={() => setCategory(undefined)} label="All" />
           {categories.isPending
             ? Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-6 w-24 shrink-0 rounded-full" />)

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { Skeleton, Spinner } from "./Skeleton";
+import { Checkbox } from "./ui/Checkbox";
 
 type AdminItem = { _id: number; n: string; category: string; p: number; d?: number; u?: 1; l?: 1; h?: 1 };
 
@@ -17,7 +19,8 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-const input = "w-full rounded border border-black/15 bg-white px-2 py-1 text-sm dark:border-white/15 dark:bg-zinc-800";
+const input = "field field-sm";
+const num = (v: string) => (v.trim() === "" ? NaN : Number(v.replace(/,/g, "")));
 
 export function ItemEditor() {
   const [q, setQ] = useState("");
@@ -34,7 +37,10 @@ export function ItemEditor() {
           setTotal(r.total);
           setError(null);
         })
-        .catch((e: Error) => setError(e.message));
+        .catch((e: Error) => {
+          setError(e.message);
+          toast.error("Couldn't load items", { id: "items", description: e.message });
+        });
     }, 300);
     return () => clearTimeout(t);
   }, [q]);
@@ -45,15 +51,19 @@ export function ItemEditor() {
       <p className="text-sm text-zinc-500">
         {total !== null ? `${total.toLocaleString()} items in the database. ` : ""}Changes show in the game within about a minute.
       </p>
+      <label htmlFor="admin-search" className="sr-only">
+        Search items
+      </label>
       <input
+        id="admin-search"
         type="search"
+        autoComplete="off"
         value={q}
         maxLength={60}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search by name or category"
-        className="mt-3 w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-900"
+        className="field mt-3"
       />
-      {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
       <div className="mt-3 divide-y divide-black/5 rounded-xl border border-black/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900">
         {!items &&
           !error &&
@@ -74,48 +84,64 @@ export function ItemEditor() {
 }
 
 function ItemRow({ item }: { item: AdminItem }) {
-  const [draft, setDraft] = useState({ n: item.n, category: item.category, p: item.p, d: item.d ?? 100, u: !!item.u, l: !!item.l, h: !!item.h });
-  const [state, setState] = useState<"idle" | "saving" | "saved" | string>("idle");
+  const [draft, setDraft] = useState({ n: item.n, category: item.category, p: String(item.p), d: String(item.d ?? 100), u: !!item.u, l: !!item.l, h: !!item.h });
+  const [saving, setSaving] = useState(false);
+  const price = num(draft.p);
+  const limit = num(draft.d);
+  const priceBad = !(price >= 0.01);
+  const limitBad = !(Number.isInteger(limit) && limit >= 1);
   const changed =
     draft.n !== item.n ||
     draft.category !== item.category ||
-    draft.p !== item.p ||
-    draft.d !== (item.d ?? 100) ||
+    price !== item.p ||
+    limit !== (item.d ?? 100) ||
     draft.u !== !!item.u ||
     draft.l !== !!item.l ||
     draft.h !== !!item.h;
 
   async function save() {
-    setState("saving");
+    if (priceBad || limitBad || draft.n.trim().length < 2) {
+      toast.error("Check this row", { description: "Name needs 2+ characters, price at least $0.01, and the daily limit a whole number." });
+      return;
+    }
+    setSaving(true);
+    const changes = { ...draft, p: price, d: limit };
     try {
-      await call("/api/admin/items", { update: { id: item._id, changes: draft } });
-      Object.assign(item, { ...draft, u: draft.u ? 1 : undefined, l: draft.l ? 1 : undefined, h: draft.h ? 1 : undefined });
-      setState("saved");
+      await call("/api/admin/items", { update: { id: item._id, changes } });
+      Object.assign(item, { ...changes, u: draft.u ? 1 : undefined, l: draft.l ? 1 : undefined, h: draft.h ? 1 : undefined });
+      toast.success(`Saved ${draft.n}`);
     } catch (e) {
-      setState((e as Error).message);
+      toast.error(`Couldn't save ${draft.n}`, { description: (e as Error).message });
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <div className={`grid grid-cols-2 items-center gap-2 p-3 sm:grid-cols-[2fr_1.2fr_1fr_0.7fr_auto] ${draft.h ? "opacity-60" : ""}`}>
-      <input aria-label="Name" className={input} value={draft.n} maxLength={120} onChange={(e) => setDraft({ ...draft, n: e.target.value })} />
-      <input aria-label="Category" className={input} value={draft.category} maxLength={60} onChange={(e) => setDraft({ ...draft, category: e.target.value })} />
-      <input aria-label="Price in dollars" type="number" min={0.01} step="any" className={input} value={draft.p} onChange={(e) => setDraft({ ...draft, p: Number(e.target.value) })} />
-      <input aria-label="Daily limit" type="number" min={1} step={1} className={input} value={draft.d} onChange={(e) => setDraft({ ...draft, d: Math.floor(Number(e.target.value)) })} />
+      <input aria-label={`Name for ${item.n}`} className={input} value={draft.n} maxLength={120} onChange={(e) => setDraft({ ...draft, n: e.target.value })} />
+      <input aria-label={`Category for ${item.n}`} className={input} value={draft.category} maxLength={60} onChange={(e) => setDraft({ ...draft, category: e.target.value })} />
+      <input aria-label={`Price in dollars for ${item.n}`} inputMode="decimal" aria-invalid={priceBad || undefined} className={input} value={draft.p} onChange={(e) => setDraft({ ...draft, p: e.target.value })} />
+      <input aria-label={`Daily limit for ${item.n}`} inputMode="numeric" aria-invalid={limitBad || undefined} className={input} value={draft.d} onChange={(e) => setDraft({ ...draft, d: e.target.value })} />
       <div className="col-span-2 flex flex-wrap items-center gap-3 text-xs sm:col-span-1">
-        <label className="flex items-center gap-1"><input type="checkbox" checked={draft.u} onChange={(e) => setDraft({ ...draft, u: e.target.checked })} />One only</label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={draft.l} onChange={(e) => setDraft({ ...draft, l: e.target.checked })} />Sign-up</label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={draft.h} onChange={(e) => setDraft({ ...draft, h: e.target.checked })} />Hidden</label>
+        <Checkbox className="!text-xs" checked={draft.u} onChange={(e) => setDraft({ ...draft, u: e.target.checked })}>
+          One only
+        </Checkbox>
+        <Checkbox className="!text-xs" checked={draft.l} onChange={(e) => setDraft({ ...draft, l: e.target.checked })}>
+          Sign-up
+        </Checkbox>
+        <Checkbox className="!text-xs" checked={draft.h} onChange={(e) => setDraft({ ...draft, h: e.target.checked })}>
+          Hidden
+        </Checkbox>
         <button
           type="button"
-          disabled={!changed || state === "saving"}
+          disabled={!changed || saving}
           onClick={save}
-          className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 font-semibold text-white disabled:opacity-40"
+          aria-label={`Save ${item.n}`}
+          className="btn !px-3 !py-1 bg-emerald-600 text-white hover:bg-emerald-500"
         >
-          {state === "saving" && <Spinner className="h-3 w-3" />}Save
+          {saving && <Spinner className="h-3 w-3" />}Save
         </button>
-        {state === "saved" && !changed && <span className="text-emerald-700">Saved</span>}
-        {state !== "idle" && state !== "saving" && state !== "saved" && <span className="text-rose-600">{state}</span>}
       </div>
     </div>
   );
@@ -123,51 +149,66 @@ function ItemRow({ item }: { item: AdminItem }) {
 
 function NewItem() {
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
+    const n = String(f.get("n") ?? "").trim();
+    const category = String(f.get("category") ?? "").trim();
+    const p = num(String(f.get("p") ?? ""));
+    const d = String(f.get("d") ?? "").trim() === "" ? 100 : num(String(f.get("d")));
+    const url = String(f.get("sourceUrl") ?? "").trim();
+    const problem =
+      n.length < 2 ? "Add a name of at least 2 characters."
+      : category.length < 2 ? "Add a category."
+      : !(p >= 0.01) ? "Price must be at least $0.01."
+      : !(Number.isInteger(d) && d >= 1) ? "The daily limit must be a whole number of 1 or more."
+      : url && !/^https:\/\//.test(url) ? "The source link must start with https://."
+      : null;
+    if (problem) {
+      toast.error("Check the new item", { description: problem });
+      return;
+    }
     setBusy(true);
-    setMsg(null);
     try {
       await call("/api/admin/items", {
         create: {
-          n: String(f.get("n")),
-          category: String(f.get("category")),
-          p: Number(f.get("p")),
-          d: Number(f.get("d") || 100),
+          n,
+          category,
+          p,
+          d,
           u: f.get("u") === "on",
           sourceTitle: String(f.get("sourceTitle") || "Added by admin"),
-          sourceUrl: String(f.get("sourceUrl") || ""),
+          sourceUrl: url,
         },
       });
       form.reset();
-      setMsg("Item added.");
+      toast.success(`Added ${n}`, { description: "It shows in the game within about a minute." });
     } catch (err) {
-      setMsg((err as Error).message);
+      toast.error("Couldn't add the item", { description: (err as Error).message });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 space-y-2 rounded-xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-      <h3 className="font-semibold">Add an item</h3>
+    <form onSubmit={submit} noValidate aria-labelledby="new-item-title" className="mt-6 space-y-2 rounded-xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
+      <h3 id="new-item-title" className="font-semibold">Add an item</h3>
       <div className="grid gap-2 sm:grid-cols-2">
-        <input name="n" required maxLength={120} placeholder="Name" className={input} />
-        <input name="category" required maxLength={60} placeholder="Category" className={input} />
-        <input name="p" required type="number" min={0.01} step="any" placeholder="Price in dollars" className={input} />
-        <input name="d" type="number" min={1} step={1} placeholder="Daily limit (100)" className={input} />
-        <input name="sourceTitle" maxLength={120} placeholder="Price source (optional)" className={input} />
-        <input name="sourceUrl" type="url" maxLength={500} placeholder="https:// source link (optional)" className={input} />
+        <input name="n" aria-label="Name" maxLength={120} placeholder="Name" className={input} />
+        <input name="category" aria-label="Category" maxLength={60} placeholder="Category" className={input} />
+        <input name="p" aria-label="Price in dollars" inputMode="decimal" placeholder="Price in dollars" className={input} />
+        <input name="d" aria-label="Daily limit" inputMode="numeric" placeholder="Daily limit (100)" className={input} />
+        <input name="sourceTitle" aria-label="Price source" maxLength={120} placeholder="Price source (optional)" className={input} />
+        <input name="sourceUrl" aria-label="Source link" inputMode="url" maxLength={500} placeholder="https:// source link (optional)" className={input} />
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="u" />Only one can exist</label>
-      <button type="submit" disabled={busy} className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
-        {busy && <Spinner />}Add item
-      </button>
-      {msg && <p className="text-sm">{msg}</p>}
+      <Checkbox name="u">Only one can exist</Checkbox>
+      <div>
+        <button type="submit" disabled={busy} aria-busy={busy} className="btn bg-emerald-600 text-white hover:bg-emerald-500">
+          {busy && <Spinner />}Add item
+        </button>
+      </div>
     </form>
   );
 }

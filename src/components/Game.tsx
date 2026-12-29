@@ -8,7 +8,7 @@ import { useHeartbeat } from "@/lib/use-heartbeat";
 import { BalanceBar } from "./BalanceBar";
 import { CatalogueBrowser } from "./CatalogueBrowser";
 import { Providers } from "./Providers";
-import { Toast } from "./Toast";
+import { toast } from "sonner";
 
 // Dialogs load only when first opened, keeping the first page light.
 const AuthDialog = dynamic(() => import("./AuthDialog"), { ssr: false });
@@ -31,10 +31,11 @@ function GameScreen() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [auth, setAuth] = useState<null | "signup" | "login">(null);
-  const [dismissed, setDismissed] = useState<string | null>(null);
   const onBlocked = useCallback(() => setGateOpen(true), []);
-  const clearToast = useCallback(() => setDismissed(syncError), [syncError]);
-  const toast = syncError && syncError !== dismissed ? "That last change didn't save, so your balance was refreshed." : null;
+
+  useEffect(() => {
+    if (syncError) toast.error("That last change didn't save", { id: "sync", description: "Your balance was refreshed from your account." });
+  }, [syncError]);
 
   // Warm up the dialog code when the browser is idle.
   useEffect(() => {
@@ -65,7 +66,6 @@ function GameScreen() {
         )}
         {auth && <AuthDialog key={`auth-${auth}`} initialMode={auth} onClose={() => setAuth(null)} />}
       </AnimatePresence>
-      <Toast message={toast} onDone={clearToast} />
     </>
   );
 }

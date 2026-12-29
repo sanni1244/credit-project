@@ -2,12 +2,17 @@
 
 import { itemStore, useItemStoreVersion } from "@/lib/catalogue";
 import { Skeleton } from "./Skeleton";
-import { Modal } from "./Motion";
+import { AnimatePresence } from "motion/react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { CloseButton, Modal } from "./Motion";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { money } from "@/lib/format";
 import { useGame } from "@/lib/game";
 
 export default function Receipt({ onClose }: { onClose: () => void }) {
   const { state, spent, reset } = useGame();
+  const [confirming, setConfirming] = useState(false);
   useItemStoreVersion();
   const entries = Object.entries(state.owned);
   const loading = entries.filter(([id]) => !itemStore.get(Number(id))).length;
@@ -20,11 +25,9 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
     <Modal onClose={onClose} labelledBy="receipt-title" side="right">
         <div className="flex items-center justify-between border-b border-black/10 p-4 dark:border-white/10">
           <h2 id="receipt-title" className="text-lg font-bold">Your receipt</h2>
-          <button type="button" onClick={onClose} className="rounded px-2 py-1 hover:bg-black/5" aria-label="Close">
-            ✕
-          </button>
+          <CloseButton onClick={onClose} label="Close receipt" />
         </div>
-        <ul className="flex-1 divide-y divide-black/5 overflow-y-auto px-4 font-mono text-sm dark:divide-white/5">
+        <ul aria-label="Items you bought" className="flex-1 divide-y divide-black/5 overflow-y-auto px-4 font-mono text-sm dark:divide-white/5">
           {entries.length === 0 && <li className="py-8 text-center font-sans text-zinc-500">Nothing bought yet.</li>}
           {lines.map(({ item, qty }) => (
             <li key={item.i} className="flex justify-between gap-2 py-2">
@@ -48,14 +51,29 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
           </p>
           <button
             type="button"
-            onClick={() => {
-              if (confirm("Start over with the full fortune?")) reset();
-            }}
-            className="w-full rounded-lg border border-rose-300 py-2 text-sm text-rose-700 hover:bg-rose-50"
+            onClick={() => setConfirming(true)}
+            disabled={entries.length === 0}
+            className="btn w-full border border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10"
           >
             Start over
           </button>
         </div>
+        <AnimatePresence>
+          {confirming && (
+            <ConfirmDialog
+              key="confirm"
+              title="Start over?"
+              body={`This sells everything and puts your fortune back to the full amount. You spent ${money(spent, state.currency)}.`}
+              confirmLabel="Start over"
+              onCancel={() => setConfirming(false)}
+              onConfirm={() => {
+                setConfirming(false);
+                reset();
+                toast.success("Fresh start", { description: "Your full fortune is back." });
+              }}
+            />
+          )}
+        </AnimatePresence>
     </Modal>
   );
 }

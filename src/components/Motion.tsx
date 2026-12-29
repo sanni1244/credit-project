@@ -1,27 +1,76 @@
 "use client";
 
 import { m, useSpring, useTransform } from "motion/react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export const spring = { type: "spring", stiffness: 420, damping: 34, mass: 0.8 } as const;
 
-/** Frosted backdrop plus a panel that scales in from the centre (or slides from the right for drawers). */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Frosted backdrop plus a panel that scales in from the centre (or slides from the right for drawers).
+ * Keyboard focus moves into the dialog, stays inside it, and goes back where it was on close.
+ */
 export function Modal({
   onClose,
   children,
   labelledBy,
+  describedBy,
+  role = "dialog",
   side = "center",
 }: {
   onClose: () => void;
   children: ReactNode;
   labelledBy: string;
+  describedBy?: string;
+  role?: "dialog" | "alertdialog";
   side?: "center" | "right";
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    closeRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const el = panel.current;
+    const first = el?.querySelector<HTMLElement>("[data-autofocus]") ?? el?.querySelector<HTMLElement>(FOCUSABLE);
+    (first ?? el)?.focus({ preventScroll: true });
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !el) return;
+      e.stopPropagation();
+      const items = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => n.offsetParent !== null);
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const a = items[0];
+      const z = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === a) {
+        e.preventDefault();
+        z.focus();
+      } else if (!e.shiftKey && document.activeElement === z) {
+        e.preventDefault();
+        a.focus();
+      }
+    };
+    el?.addEventListener("keydown", onKey);
+    return () => {
+      el?.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      if (before && document.contains(before)) before.focus({ preventScroll: true });
+    };
+  }, []);
 
   return (
     <m.div
@@ -33,9 +82,12 @@ export function Modal({
       onClick={onClose}
     >
       <m.div
-        role="dialog"
+        ref={panel}
+        role={role}
         aria-modal="true"
         aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         initial={side === "right" ? { x: "100%" } : { opacity: 0, scale: 0.94, y: 12 }}
         animate={side === "right" ? { x: 0 } : { opacity: 1, scale: 1, y: 0 }}
@@ -43,13 +95,29 @@ export function Modal({
         transition={spring}
         className={
           side === "right"
-            ? "flex h-full w-full max-w-sm flex-col bg-white shadow-2xl dark:bg-zinc-900"
-            : "w-full max-w-sm rounded-2xl bg-white/95 p-6 shadow-2xl ring-1 ring-black/5 backdrop-blur dark:bg-zinc-900/95 dark:ring-white/10"
+            ? "flex h-full w-full max-w-sm flex-col bg-white shadow-2xl outline-none dark:bg-zinc-900"
+            : "w-full max-w-sm rounded-2xl bg-white/95 p-6 shadow-2xl outline-none ring-1 ring-black/5 backdrop-blur dark:bg-zinc-900/95 dark:ring-white/10"
         }
       >
         {children}
       </m.div>
     </m.div>
+  );
+}
+
+/** A round close button with an icon, labelled for screen readers. */
+export function CloseButton({ onClick, label = "Close" }: { onClick: () => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="grid h-8 w-8 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-black/5 hover:text-zinc-900 dark:hover:bg-white/10 dark:hover:text-white"
+    >
+      <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4">
+        <path d="M5 5l10 10M15 5 5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </button>
   );
 }
 

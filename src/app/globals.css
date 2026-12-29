@@ -56,3 +56,243 @@ body {
 html {
   scroll-behavior: smooth;
 }
+
+/* ---------- Nothing from the browser's own UI: every control is styled ---------- */
+:root {
+  color-scheme: light;
+  accent-color: #059669;
+  --scroll-thumb: rgb(4 120 87 / 0.45);
+  --scroll-thumb-hover: rgb(4 120 87 / 0.75);
+  --scroll-track: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --scroll-thumb: rgb(52 211 153 / 0.35);
+    --scroll-thumb-hover: rgb(52 211 153 / 0.65);
+  }
+}
+
+::selection {
+  background: rgb(16 185 129 / 0.3);
+  color: inherit;
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Focus: one clear ring for keyboard users, nothing for mouse clicks. */
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Text fields */
+.field {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(0 0 0 / 0.12);
+  background: rgb(255 255 255 / 0.9);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: inherit;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+  appearance: none;
+}
+.field::placeholder {
+  color: rgb(113 113 122);
+}
+.field:hover {
+  border-color: rgb(16 185 129 / 0.45);
+}
+.field:focus-visible,
+.field:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 4px rgb(16 185 129 / 0.18);
+}
+.field[aria-invalid="true"] {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 4px rgb(245 158 11 / 0.15);
+}
+.field:disabled {
+  opacity: 0.6;
+}
+.field-sm {
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.6rem;
+}
+@media (prefers-color-scheme: dark) {
+  .field {
+    border-color: rgb(255 255 255 / 0.12);
+    background: rgb(24 24 27 / 0.9);
+  }
+  .field::placeholder {
+    color: rgb(161 161 170);
+  }
+}
+/* Browser extras inside fields: search clear "x", number spinners, autofill yellow. */
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button {
+  appearance: none;
+  display: none;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  -webkit-box-shadow: 0 0 0 1000px var(--background) inset;
+  caret-color: var(--foreground);
+  transition: background-color 9999s;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: transform 0.12s, background-color 0.15s, opacity 0.15s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.55;
+}
+
+/* Skip link: hidden until a keyboard user tabs to it. */
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: 0.75rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  border-radius: 999px;
+  background: #047857;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: white;
+  transition: transform 0.2s;
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* Custom cursor: a brand arrow and pointer, plus a soft trailing ring (mouse only). */
+@media (pointer: fine) {
+  html {
+    cursor: url("/cursor.svg") 3 2, auto;
+  }
+  a,
+  button:not(:disabled),
+  label,
+  summary,
+  [role="button"],
+  [role="option"],
+  [role="switch"] {
+    cursor: url("/cursor-hand.svg") 9 3, pointer;
+  }
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    cursor: text;
+  }
+  button:disabled {
+    cursor: url("/cursor.svg") 3 2, not-allowed;
+  }
+}
+.bdm-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(16 185 129 / 0.7);
+  background: rgb(16 185 129 / 0.06);
+  pointer-events: none;
+  opacity: 0;
+  transition: width 0.2s, height 0.2s, opacity 0.2s, background-color 0.2s, border-color 0.2s;
+  will-change: transform;
+}
+.bdm-ring[data-on="1"] {
+  opacity: 1;
+}
+.bdm-ring[data-hover="1"] {
+  width: 44px;
+  height: 44px;
+  background: rgb(250 204 21 / 0.12);
+  border-color: rgb(234 179 8 / 0.8);
+}
+.bdm-ring[data-down="1"] {
+  width: 20px;
+  height: 20px;
+}
+@media (pointer: coarse), (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .bdm-ring {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  html,
+  a,
+  button,
+  label {
+    cursor: auto;
+  }
+}

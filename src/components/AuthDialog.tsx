@@ -1,12 +1,12 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useGame } from "@/lib/game";
 import { Spinner } from "./Skeleton";
-import { Modal } from "./Motion";
+import { toast } from "sonner";
+import { CloseButton, Modal } from "./Motion";
 
 type Mode = "signup" | "login";
 
@@ -14,31 +14,52 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
   const { user, dbReady, signedIn, logout } = useGame();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<string | null>(null);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const name = String(form.get("name") ?? "").trim();
+    const problem =
+      mode === "signup" && name.length < 2
+        ? ["name", "Add a name of at least 2 characters."]
+        : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+          ? ["email", "That email doesn't look right."]
+          : password.length < (mode === "signup" ? 8 : 1)
+            ? ["password", mode === "signup" ? "Use a password of at least 8 characters." : "Enter your password."]
+            : null;
+    if (problem) {
+      setInvalid(problem[0]);
+      e.currentTarget.querySelector<HTMLInputElement>(`[name="${problem[0]}"]`)?.focus();
+      toast.error(problem[1], { id: "auth" });
+      return;
+    }
+    setInvalid(null);
     setBusy(true);
-    setError(null);
     try {
       const res = mode === "signup" ? await api.signup({ email, password, name }) : await api.login({ email, password });
       await signedIn(res.user, null);
+      toast.success(mode === "signup" ? `Welcome, ${res.user.name}` : `Welcome back, ${res.user.name}`, {
+        id: "auth",
+        description: "Your purchases now save to your account.",
+      });
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      toast.error((err as Error).message, { id: "auth" });
     } finally {
       setBusy(false);
     }
   }
 
-  const input =
-    "mt-1 w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
+  const input = "field mt-1";
+  const bad = (n: string) => (invalid === n ? true : undefined);
 
   return (
     <Modal onClose={onClose} labelledBy="auth-title">
+        <div className="-mr-2 -mt-2 flex justify-end">
+          <CloseButton onClick={onClose} />
+        </div>
         {user ? (
           <div className="text-center">
             <h2 id="auth-title" className="text-xl font-bold">
@@ -60,7 +81,7 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
                 setBusy(false);
                 onClose();
               }}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-200 py-2 text-sm font-semibold disabled:opacity-60 dark:bg-zinc-700"
+              className="btn mt-3 w-full bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600"
             >
               {busy && <Spinner />}
               {busy ? "Logging out…" : "Log out"}
@@ -71,19 +92,19 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
             Accounts aren&apos;t available right now. Your game is saved on this device.
           </p>
         ) : (
-          <form onSubmit={submit} noValidate={false}>
+          <form onSubmit={submit} noValidate>
             <h2 id="auth-title" className="text-center text-xl font-bold">
               {mode === "signup" ? "Sign up to keep spending" : "Log in"}
             </h2>
             {mode === "signup" && (
               <label className="mt-4 block text-sm">
                 Name shown in the game
-                <input name="name" required minLength={2} maxLength={24} autoComplete="nickname" className={input} />
+                <input name="name" required aria-invalid={bad("name")} minLength={2} maxLength={24} autoComplete="nickname" className={input} />
               </label>
             )}
             <label className="mt-3 block text-sm">
               Email
-              <input name="email" type="email" required maxLength={254} autoComplete="email" className={input} />
+              <input name="email" type="email" inputMode="email" required aria-invalid={bad("email")} maxLength={254} autoComplete="email" className={input} />
             </label>
             <label className="mt-3 block text-sm">
               Password
@@ -91,29 +112,24 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
                 name="password"
                 type="password"
                 required
+                aria-invalid={bad("password")}
+                aria-describedby={mode === "signup" ? "pw-hint" : undefined}
                 minLength={mode === "signup" ? 8 : 1}
                 maxLength={128}
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 className={input}
               />
-            </label>
-            <AnimatePresence>
-              {error && (
-                <m.p
-                  role="alert"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-3 overflow-hidden rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-                >
-                  {error}
-                </m.p>
+              {mode === "signup" && (
+                <span id="pw-hint" className="mt-1 block text-xs text-zinc-500">
+                  At least 8 characters.
+                </span>
               )}
-            </AnimatePresence>
+            </label>
             <button
               type="submit"
               disabled={busy}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2 font-semibold text-white disabled:opacity-60"
+              aria-busy={busy}
+              className="btn mt-5 w-full bg-emerald-600 text-white hover:bg-emerald-500"
             >
               {busy && <Spinner />}
               {busy ? (mode === "signup" ? "Creating account…" : "Logging in…") : mode === "signup" ? "Create account" : "Log in"}
@@ -122,9 +138,9 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
               type="button"
               onClick={() => {
                 setMode(mode === "signup" ? "login" : "signup");
-                setError(null);
+                setInvalid(null);
               }}
-              className="mt-3 w-full py-1 text-sm text-emerald-700 dark:text-emerald-400"
+              className="mt-3 w-full rounded-lg py-1 text-sm text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
             >
               {mode === "signup" ? "I already have an account" : "I need an account"}
             </button>

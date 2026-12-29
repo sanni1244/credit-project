@@ -1,5 +1,6 @@
 "use client";
 
+import { Tooltip } from "./ui/Tooltip";
 import { AnimatePresence, m } from "motion/react";
 import { memo } from "react";
 import type { Item } from "@/lib/catalogue-types";
@@ -64,7 +65,7 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
     >
       <div className="min-w-0">
         <p className="truncate text-[11px] uppercase tracking-wide text-zinc-500">{item.category}</p>
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug" title={item.n}>
+        <h3 className="line-clamp-2 text-sm font-semibold leading-snug">
           {item.n}
         </h3>
         <p className="mt-1 font-mono text-base font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
@@ -75,10 +76,12 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
         <m.button whileTap={{ scale: 0.94 }} type="button" {...sellHold} disabled={owned === 0} className={`${btn} flex-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800`} aria-label={`Sell ${item.n}. Hold to sell faster.`}>
           Sell
         </m.button>
-        <span className="relative h-5 w-12 overflow-hidden text-center font-mono text-sm tabular-nums" aria-label="Owned" title={String(owned)}>
+        <span className="relative h-5 w-12 overflow-hidden text-center font-mono text-sm tabular-nums">
+          <span className="sr-only">{`You own ${owned.toLocaleString()}`}</span>
           <AnimatePresence initial={false} mode="popLayout">
             <m.span
               key={owned}
+              aria-hidden
               className="absolute inset-0"
               initial={{ y: 12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -89,6 +92,7 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
             </m.span>
           </AnimatePresence>
         </span>
+        <Tooltip text={lock?.[1]} className="flex flex-1">
         <div className="relative flex-1">
           <m.button whileTap={{ scale: 0.94 }} type="button" {...buyHold} disabled={blocked} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`} aria-label={`Buy ${item.n}. Hold to buy faster.`}>
             Buy{step > 1 ? ` x${step}` : ""}
@@ -98,8 +102,7 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
               <m.button
                 type="button"
                 key="lock"
-                title={lock[1]}
-                aria-label={lock[1]}
+                aria-label={`${lock[0]}: ${lock[1]}`}
                 onClick={() => reason && onLocked(reason)}
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -113,6 +116,7 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
             )}
           </AnimatePresence>
         </div>
+        </Tooltip>
       </div>
     </m.article>
   );

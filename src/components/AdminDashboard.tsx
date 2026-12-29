@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type VisitorStats } from "@/lib/api";
@@ -48,8 +49,9 @@ export function AdminDashboard() {
     setBusy(true);
     try {
       setStats((await api.adminSettings(!stats.countingEnabled)).stats);
+      toast.success("Visitor counting updated");
     } catch (e) {
-      setError((e as Error).message);
+      toast.error("Couldn't change visitor counting", { description: (e as Error).message });
     } finally {
       setBusy(false);
     }

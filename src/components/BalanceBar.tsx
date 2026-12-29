@@ -4,6 +4,7 @@ import { GAME } from "@/config/game";
 import { money, moneyFull } from "@/lib/format";
 import { useGame } from "@/lib/game";
 import { m } from "motion/react";
+import { useEffect, useState } from "react";
 import { Spinner } from "./Skeleton";
 import { AnimatedNumber } from "./Motion";
 
@@ -17,12 +18,17 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-wide text-emerald-100">Money left</p>
           {ready ? (
-            <p className="flex items-center gap-2 truncate font-mono text-2xl font-bold tabular-nums sm:text-3xl" aria-live="polite">
-              <AnimatedNumber value={balance} format={(n) => moneyFull(Math.round(n), state.currency)} />
+            <p className="flex items-center gap-2 truncate font-mono text-2xl font-bold tabular-nums sm:text-3xl">
+              <span aria-hidden>
+                <AnimatedNumber value={balance} format={(n) => moneyFull(Math.round(n), state.currency)} />
+              </span>
+              <SpokenBalance text={moneyFull(Math.round(balance), state.currency)} />
               {syncing && <Spinner className="h-4 w-4 text-emerald-200" label="Saving" />}
             </p>
           ) : (
-            <div className="mt-1 h-8 w-72 max-w-full rounded bg-white/30 motion-safe:animate-pulse" aria-label="Loading your balance" />
+            <div className="mt-1 h-8 w-72 max-w-full rounded bg-white/30 motion-safe:animate-pulse" role="status">
+              <span className="sr-only">Loading your balance</span>
+            </div>
           )}
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -75,5 +81,19 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
         Spent {money(spent, state.currency)}, {pct.toFixed(4)} percent of the fortune
       </p>
     </header>
+  );
+}
+
+/** Screen readers hear the balance once it settles, not every frame of the animation or every tick of a held Buy. */
+function SpokenBalance({ text }: { text: string }) {
+  const [spoken, setSpoken] = useState(text);
+  useEffect(() => {
+    const t = setTimeout(() => setSpoken(text), 900);
+    return () => clearTimeout(t);
+  }, [text]);
+  return (
+    <span className="sr-only" role="status">
+      {`Money left: ${spoken}`}
+    </span>
   );
 }
