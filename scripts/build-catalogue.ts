@@ -29,6 +29,7 @@ const catIndex = new Map<string, number>();
 const sources: [string, string, string][] = [];
 const srcIndex = new Map<string, number>();
 const items: RawItem[] = [];
+const skipped: string[] = [];
 const usedIds = new Set<number>();
 
 // Stable id from the item's name, so saved games survive catalogue updates.
@@ -51,7 +52,11 @@ function stableId(name: string): number {
 for (const r of parsed.data) {
   const name = r.name?.trim();
   const price = num(r.price_usd);
-  if (!name || price <= 0) continue;
+  // The game counts money in cents, so skip anything cheaper than one cent.
+  if (!name || price < 0.01) {
+    skipped.push(`${name || "(no name)"} at $${price}`);
+    continue;
+  }
 
   const cat = r.category?.trim() || "Other";
   if (!catIndex.has(cat)) {
@@ -89,6 +94,15 @@ for (const r of parsed.data) {
   items.push(item);
 }
 
+// Link "requires" names to item ids, so the rules can check ownership.
+const idByName = new Map(items.map((it) => [it.n, it.i]));
+for (const it of items) {
+  if (!it.r) continue;
+  const id = idByName.get(it.r);
+  if (id === undefined) console.warn(`requires not found: ${it.n} -> ${it.r}`);
+  else it.q = id;
+}
+
 const out: CatalogueFile = {
   v: 1,
   builtFrom: input.endsWith("item-catalogue.csv") ? "full" : "sample",
@@ -106,3 +120,4 @@ writeFileSync(join(root, "src", "generated", "catalogue.json"), json);
 console.log(
   `catalogue: ${items.length} items, ${categories.length} categories from ${out.builtFrom} CSV`,
 );
+if (skipped.length) console.log(`skipped (under one cent): ${skipped.join("; ")}`);

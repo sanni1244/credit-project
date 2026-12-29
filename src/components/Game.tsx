@@ -38,7 +38,7 @@ function GameScreen({ data }: { data: Catalogue }) {
       <BalanceBar onReceipt={() => setReceiptOpen(true)} onAccount={() => setAuth("login")} />
       {data.file.builtFrom === "sample" && (
         <p className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-900">
-          Sample catalogue ({data.items.length} items). Add data/item-catalogue.csv for all 5,014.
+          Sample catalogue ({data.items.length} items). Add data/item-catalogue.csv for the full list.
         </p>
       )}
       {syncError && (

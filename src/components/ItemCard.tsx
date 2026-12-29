@@ -14,6 +14,8 @@ const reasonText: Record<BlockReason, string> = {
   funds: "Not enough money",
   group: "You already own one of these",
   adult: "18+ only",
+  requires: "Needs another item first",
+  notoriety: "Needs Notoriety (coming soon)",
 };
 
 type Props = {
@@ -46,7 +48,11 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
         </p>
       </div>
       <div className="mt-2">
-        {blocked && reason && <p className="mb-1 text-[11px] text-rose-600">{reasonText[reason]}</p>}
+        {blocked && reason && (
+          <p className="mb-1 truncate text-[11px] text-rose-600">
+            {reason === "requires" && item.r ? `Needs ${item.r}` : reasonText[reason]}
+          </p>
+        )}
         <div className="flex items-center gap-2">
           <button
             type="button"

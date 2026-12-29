@@ -14,7 +14,8 @@ export type RawItem = {
   t?: string; // tag
   m?: string; // impact (oil, coal, plastic, clean ...)
   o?: string; // own group (club, mega, company)
-  r?: string; // requires
+  r?: string; // requires (item name)
+  q?: number; // requires (item id)
   g?: number; // good points per $1,000
   b?: number; // bad points per $1,000
   y?: number; // minimum notoriety
