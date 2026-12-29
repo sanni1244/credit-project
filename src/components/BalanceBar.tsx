@@ -3,9 +3,10 @@
 import { GAME } from "@/config/game";
 import { money, moneyFull } from "@/lib/format";
 import { useGame } from "@/lib/game";
+import { Spinner } from "./Skeleton";
 
 export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; onAccount: () => void }) {
-  const { state, balance, spent, user, dispatch } = useGame();
+  const { state, balance, spent, user, ready, syncing, dispatch } = useGame();
   const pct = Math.min(100, (spent / GAME.fortuneUsd) * 100);
 
   return (
@@ -13,9 +14,14 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-wide text-emerald-100">Money left</p>
-          <p className="truncate font-mono text-2xl font-bold tabular-nums sm:text-3xl" aria-live="polite">
-            {moneyFull(balance, state.currency)}
-          </p>
+          {ready ? (
+            <p className="flex items-center gap-2 truncate font-mono text-2xl font-bold tabular-nums sm:text-3xl" aria-live="polite">
+              {moneyFull(balance, state.currency)}
+              {syncing && <Spinner className="h-4 w-4 text-emerald-200" label="Saving" />}
+            </p>
+          ) : (
+            <div className="mt-1 h-8 w-72 max-w-full rounded bg-white/30 motion-safe:animate-pulse" aria-label="Loading your balance" />
+          )}
         </div>
         <div className="flex items-center gap-2 text-sm">
           <div className="flex overflow-hidden rounded-full border border-white/30" role="group" aria-label="Currency">
@@ -49,7 +55,7 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
             onClick={onAccount}
             className="max-w-32 truncate rounded-full border border-white/30 px-3 py-1 hover:bg-white/10"
           >
-            {user ? user.name : "Log in"}
+            {!ready ? <span className="block h-4 w-12 rounded bg-white/30 motion-safe:animate-pulse" /> : user ? user.name : "Log in"}
           </button>
           <button
             type="button"

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useGame } from "@/lib/game";
+import { Spinner } from "./Skeleton";
 
 type Mode = "signup" | "login";
 
@@ -59,13 +60,17 @@ export function AuthDialog({ open, initialMode, onClose }: { open: boolean; init
             )}
             <button
               type="button"
+              disabled={busy}
               onClick={async () => {
+                setBusy(true);
                 await logout();
+                setBusy(false);
                 onClose();
               }}
-              className="mt-3 w-full rounded-lg bg-zinc-200 py-2 text-sm font-semibold dark:bg-zinc-700"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-200 py-2 text-sm font-semibold disabled:opacity-60 dark:bg-zinc-700"
             >
-              Log out
+              {busy && <Spinner />}
+              {busy ? "Logging out…" : "Log out"}
             </button>
           </div>
         ) : !dbReady ? (
@@ -107,9 +112,10 @@ export function AuthDialog({ open, initialMode, onClose }: { open: boolean; init
             <button
               type="submit"
               disabled={busy}
-              className="mt-5 w-full rounded-lg bg-emerald-600 py-2 font-semibold text-white disabled:opacity-50"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2 font-semibold text-white disabled:opacity-60"
             >
-              {busy ? "Please wait…" : mode === "signup" ? "Create account" : "Log in"}
+              {busy && <Spinner />}
+              {busy ? (mode === "signup" ? "Creating account…" : "Logging in…") : mode === "signup" ? "Create account" : "Log in"}
             </button>
             <button
               type="button"

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type VisitorStats } from "@/lib/api";
+import { Spinner, StatTilesSkeleton } from "./Skeleton";
 
 const tiles: [keyof VisitorStats, string][] = [
   ["now", "On the site now"],
@@ -59,6 +60,7 @@ export function AdminDashboard() {
           {error === "Please log in." ? "Log in with an admin account to see this page." : error}
         </p>
       )}
+      {!stats && !error && <StatTilesSkeleton />}
       {stats && (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -74,6 +76,7 @@ export function AdminDashboard() {
               <p className="font-semibold">Count visitors</p>
               <p className="text-sm text-zinc-500">Visitors get an anonymous id. No names, emails or IP addresses are stored.</p>
             </div>
+            {busy && <Spinner className="mr-3 h-4 w-4 text-emerald-600" label="Saving" />}
             <button
               type="button"
               role="switch"

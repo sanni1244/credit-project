@@ -97,6 +97,8 @@ type GameApi = {
   spent: number;
   user: PublicUser | null;
   dbReady: boolean;
+  ready: boolean;
+  syncing: boolean;
   syncError: string | null;
   ownedGroups: Set<string>;
   limitFor: (item: Item, want: number) => { qty: number; reason?: BlockReason };
@@ -116,6 +118,7 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
   const [dbReady, setDbReady] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   const stateRef = useRef(state);
   const userRef = useRef(user);
@@ -174,8 +177,9 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
 
   const settle = useCallback(() => {
     const u = userRef.current;
-    if (inFlight.current === 0 && queue.current.size === 0 && latest.current && u) {
-      dispatch({ type: "load", game: fromServer(latest.current, u) });
+    if (inFlight.current === 0 && queue.current.size === 0) {
+      setSyncing(false);
+      if (latest.current && u) dispatch({ type: "load", game: fromServer(latest.current, u) });
     }
   }, []);
 
@@ -213,6 +217,7 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
       const p = queue.current.get(itemId) ?? { buy: 0, sell: 0 };
       p[side] += qty;
       queue.current.set(itemId, p);
+      setSyncing(true);
       timer.current ??= setTimeout(flush, 250);
     },
     [flush],
@@ -257,13 +262,18 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
   const reset = useCallback(() => {
     dispatch({ type: "reset" });
     if (userRef.current) {
+      setSyncing(true);
+      inFlight.current++;
       api
         .reset()
         .then((res) => {
           latest.current = res.player;
-          settle();
         })
-        .catch((e: Error) => setSyncError(e.message));
+        .catch((e: Error) => setSyncError(e.message))
+        .finally(() => {
+          inFlight.current--;
+          settle();
+        });
     }
   }, [settle]);
 
@@ -301,6 +311,8 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
       spent: (fortuneCents - state.balanceCents) / 100,
       user,
       dbReady,
+      ready: loaded,
+      syncing,
       syncError,
       ownedGroups,
       limitFor,
@@ -311,7 +323,7 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
       logout,
       dispatch,
     }),
-    [state, user, dbReady, syncError, ownedGroups, limitFor, buy, sell, reset, signedIn, logout],
+    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, limitFor, buy, sell, reset, signedIn, logout],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

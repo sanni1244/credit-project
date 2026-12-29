@@ -10,13 +10,14 @@ import { BalanceBar } from "./BalanceBar";
 import { CatalogueBrowser } from "./CatalogueBrowser";
 import { Receipt } from "./Receipt";
 import { SignupGate } from "./SignupGate";
+import { ShopSkeleton } from "./Skeleton";
 
 export function Game() {
   const { data, error } = useCatalogue();
   useHeartbeat(true);
 
   if (error) return <p className="p-8 text-center text-rose-600">Couldn&apos;t load the catalogue ({error}).</p>;
-  if (!data) return <p className="p-8 text-center text-zinc-500">Loading the shop…</p>;
+  if (!data) return <ShopSkeleton />;
 
   return (
     <GameProvider items={data.byId}>
