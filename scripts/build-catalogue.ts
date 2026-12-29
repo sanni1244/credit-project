@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Papa from "papaparse";
 import type { CatalogueFile, RawItem } from "../src/lib/catalogue-types";
+import { nameId } from "../src/lib/ids";
 
 type Row = Record<string, string>;
 
@@ -32,16 +33,9 @@ const items: RawItem[] = [];
 const skipped: string[] = [];
 const usedIds = new Set<number>();
 
-// Stable id from the item's name, so saved games survive catalogue updates.
 function stableId(name: string): number {
   for (let attempt = 0; ; attempt++) {
-    let h = 0x811c9dc5;
-    const key = attempt ? `${name}#${attempt}` : name;
-    for (let k = 0; k < key.length; k++) {
-      h ^= key.charCodeAt(k);
-      h = Math.imul(h, 0x01000193);
-    }
-    const id = (h >>> 0) % 2_000_000_000;
+    const id = nameId(name, attempt);
     if (!usedIds.has(id)) {
       usedIds.add(id);
       return id;
@@ -113,8 +107,6 @@ const out: CatalogueFile = {
 };
 
 const json = JSON.stringify(out);
-mkdirSync(join(root, "public"), { recursive: true });
-writeFileSync(join(root, "public", "catalogue.json"), json);
 mkdirSync(join(root, "src", "generated"), { recursive: true });
 writeFileSync(join(root, "src", "generated", "catalogue.json"), json);
 console.log(

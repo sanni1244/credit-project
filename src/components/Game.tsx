@@ -1,32 +1,27 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { useCatalogue } from "@/lib/catalogue";
 import { GameProvider, useGame } from "@/lib/game";
 import { useHeartbeat } from "@/lib/use-heartbeat";
-import type { Catalogue } from "@/lib/catalogue";
 import { AuthDialog } from "./AuthDialog";
 import { BalanceBar } from "./BalanceBar";
 import { CatalogueBrowser } from "./CatalogueBrowser";
+import { Providers } from "./Providers";
 import { Receipt } from "./Receipt";
 import { SignupGate } from "./SignupGate";
-import { ShopSkeleton } from "./Skeleton";
 
 export function Game() {
-  const { data, error } = useCatalogue();
   useHeartbeat(true);
-
-  if (error) return <p className="p-8 text-center text-rose-600">Couldn&apos;t load the catalogue ({error}).</p>;
-  if (!data) return <ShopSkeleton />;
-
   return (
-    <GameProvider items={data.byId}>
-      <GameScreen data={data} />
-    </GameProvider>
+    <Providers>
+      <GameProvider>
+        <GameScreen />
+      </GameProvider>
+    </Providers>
   );
 }
 
-function GameScreen({ data }: { data: Catalogue }) {
+function GameScreen() {
   const { syncError } = useGame();
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
@@ -36,18 +31,13 @@ function GameScreen({ data }: { data: Catalogue }) {
   return (
     <>
       <BalanceBar onReceipt={() => setReceiptOpen(true)} onAccount={() => setAuth("login")} />
-      {data.file.builtFrom === "sample" && (
-        <p className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-900">
-          Sample catalogue ({data.items.length} items). Add data/item-catalogue.csv for the full list.
-        </p>
-      )}
       {syncError && (
         <p role="status" className="bg-rose-100 px-4 py-1 text-center text-xs text-rose-900">
           {syncError} Your balance was refreshed from the server.
         </p>
       )}
-      <CatalogueBrowser catalogue={data} onBlocked={onBlocked} />
-      <Receipt catalogue={data} open={receiptOpen} onClose={() => setReceiptOpen(false)} />
+      <CatalogueBrowser onBlocked={onBlocked} />
+      <Receipt open={receiptOpen} onClose={() => setReceiptOpen(false)} />
       <SignupGate
         open={gateOpen}
         onClose={() => setGateOpen(false)}

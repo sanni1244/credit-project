@@ -18,6 +18,7 @@ export const POST = handle(async (req) => {
   const user = await requireUser();
   await rateLimit("import", user._id.toHexString(), 5, 3600);
   const body = await readJson(req, Body, 200_000);
-  const { player, result } = await importGuest(await getDb(), user._id, user.adultOk, body.owned);
+  const db = await getDb();
+  const { player, result } = await importGuest(db, user._id, user.adultOk, body.owned);
   return json({ ok: true, ...(result as object), player: publicPlayer(player) });
 });

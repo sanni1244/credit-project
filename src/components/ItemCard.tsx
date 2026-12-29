@@ -16,6 +16,7 @@ const reasonText: Record<BlockReason, string> = {
   adult: "18+ only",
   requires: "Needs another item first",
   notoriety: "Needs Notoriety (coming soon)",
+  unavailable: "No longer for sale",
 };
 
 type Props = {

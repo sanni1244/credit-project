@@ -2,7 +2,7 @@ import "server-only";
 import { ObjectId, type Db } from "mongodb";
 import { GAME } from "@/config/game";
 import { buyLimit, dayKey, fortuneCents, gateCents, ownedGroupsOf, priceCents, type BlockReason } from "@/lib/rules";
-import { serverItems } from "./catalogue";
+import { getItems } from "./catalogue";
 import { HttpError } from "./http";
 
 export type PlayerDoc = {
@@ -44,17 +44,18 @@ export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
   return (await col.findOne({ _id: userId }))!;
 }
 
-type Change = (p: PlayerDoc) => {
+type Changed = {
   next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest">>;
   result: unknown;
 };
+type Change = (p: PlayerDoc) => Changed | Promise<Changed>;
 
 /** Applies a change with optimistic locking, retrying if another request changed the player first. */
 async function mutate(db: Db, userId: ObjectId, change: Change) {
   const col = db.collection<PlayerDoc>("players");
   for (let attempt = 0; attempt < 5; attempt++) {
     const p = await loadPlayer(db, userId);
-    const { next, result } = change(p);
+    const { next, result } = await change(p);
     const res = await col.findOneAndUpdate(
       { _id: userId, version: p.version },
       { $set: { ...next, updatedAt: new Date() }, $inc: { version: 1 } },
@@ -77,11 +78,12 @@ export async function trade(
   side: "buy" | "sell",
   want: number,
 ) {
-  const item = serverItems.get(itemId);
+  const item = (await getItems([itemId])).get(itemId);
   if (!item) throw new HttpError(404, "unknown_item");
   const cost = priceCents(item);
 
-  const out = await mutate(db, userId, (p) => {
+  const out = await mutate(db, userId, async (p) => {
+    const items = await getItems([itemId, ...Object.keys(p.owned).map(Number)]);
     const today = rollDay(p);
     const key = String(item.i);
     const have = p.owned[key] ?? 0;
@@ -96,7 +98,7 @@ export async function trade(
         { balanceCents, owned, today, signedUp: true, adultAllowed: adultOk },
         item,
         want,
-        ownedGroupsOf(owned, serverItems),
+        ownedGroupsOf(owned, items),
       );
       qty = lim.qty;
       reason = lim.reason;
@@ -137,8 +139,15 @@ function publicPlayerFresh() {
 }
 
 /** Moves a guest's local purchases into a new account once, re-checking every item and the guest limit. */
-export async function importGuest(db: Db, userId: ObjectId, adultOk: boolean, guestOwned: Record<string, number>) {
-  return mutate(db, userId, (p) => {
+export async function importGuest(
+  db: Db,
+  userId: ObjectId,
+  adultOk: boolean,
+  guestOwned: Record<string, number>,
+) {
+  const wanted = Object.keys(guestOwned).slice(0, 6000).map(Number);
+  return mutate(db, userId, async (p) => {
+    const items = await getItems([...wanted, ...Object.keys(p.owned).map(Number)]);
     if (p.importedGuest || Object.keys(p.owned).length > 0) {
       return { next: { importedGuest: true }, result: { imported: 0 } };
     }
@@ -148,13 +157,13 @@ export async function importGuest(db: Db, userId: ObjectId, adultOk: boolean, gu
     const counts: Record<string, number> = { ...today.counts };
     let imported = 0;
     for (const [id, n] of Object.entries(guestOwned)) {
-      const item = serverItems.get(Number(id));
+      const item = items.get(Number(id));
       if (!item) continue;
       const lim = buyLimit(
         { balanceCents, owned, today: { day: today.day, counts }, signedUp: false, adultAllowed: adultOk },
         item,
         n,
-        ownedGroupsOf(owned, serverItems),
+        ownedGroupsOf(owned, items),
       );
       if (lim.qty <= 0) continue;
       balanceCents -= priceCents(item) * lim.qty;

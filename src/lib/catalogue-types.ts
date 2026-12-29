@@ -1,4 +1,4 @@
-// Compact shape of public/catalogue.json (short keys keep 5,000 items small).
+// Compact item shape (short keys keep 5,000 items small). Used by the seed file and the API.
 export type RawItem = {
   i: number; // id
   n: string; // name
@@ -20,6 +20,7 @@ export type RawItem = {
   b?: number; // bad points per $1,000
   y?: number; // minimum notoriety
   x?: string; // note
+  h?: 1; // hidden: can't be bought, can still be sold
 };
 
 export type CatalogueFile = {
@@ -31,4 +32,25 @@ export type CatalogueFile = {
   items: RawItem[];
 };
 
-export type Item = RawItem & { category: string; search: string };
+/** The fields the buy rules need. */
+export type RuleItem = Pick<RawItem, "i" | "p" | "u" | "l" | "a" | "d" | "o" | "q" | "y" | "h">;
+
+/** One item as the API returns it: the category is a name and the source is inline. */
+export type Item = Omit<RawItem, "c" | "s"> & {
+  category: string;
+  src?: { title: string; url: string; date: string };
+};
+
+export type ItemPage = { items: Item[]; nextCursor: string | null; total: number | null };
+export type CategoryCount = { name: string; count: number };
+
+export type ItemSort = "price-asc" | "price-desc" | "name";
+export type ItemQuery = {
+  q?: string;
+  category?: string;
+  min?: number;
+  max?: number;
+  sort: ItemSort;
+  cursor?: string;
+  limit: number;
+};

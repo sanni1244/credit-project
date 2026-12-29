@@ -1,6 +1,6 @@
 // Buy rules shared by the browser and the server, so both agree on what is allowed.
 import { GAME } from "@/config/game";
-import type { RawItem } from "./catalogue-types";
+import type { RuleItem } from "./catalogue-types";
 
 export type BlockReason =
   | "signup"
@@ -11,7 +11,8 @@ export type BlockReason =
   | "group"
   | "adult"
   | "requires"
-  | "notoriety";
+  | "notoriety"
+  | "unavailable";
 
 export type RuleState = {
   balanceCents: number;
@@ -22,17 +23,18 @@ export type RuleState = {
 };
 
 export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
-export const priceCents = (item: Pick<RawItem, "p">) => Math.round(item.p * 100);
+export const priceCents = (item: Pick<RuleItem, "p">) => Math.round(item.p * 100);
 export const fortuneCents = Math.round(GAME.fortuneUsd * 100);
 export const gateCents = Math.round(GAME.signupGateUsd * 100);
 
 /** How many of `item` can be bought now (up to `want`), and why not more. */
 export function buyLimit(
   s: RuleState,
-  item: RawItem,
+  item: RuleItem,
   want: number,
   ownedGroups: Set<string>,
 ): { qty: number; reason?: BlockReason } {
+  if (item.h) return { qty: 0, reason: "unavailable" };
   if (item.a && !(GAME.adultCategoryEnabled && s.adultAllowed)) return { qty: 0, reason: "adult" };
   if (item.l && !s.signedUp) return { qty: 0, reason: "signup" };
   if (item.q !== undefined && !(s.owned[item.q] > 0)) return { qty: 0, reason: "requires" };
@@ -64,7 +66,7 @@ export function buyLimit(
   return { qty, reason: qty < want ? reason : undefined };
 }
 
-export function ownedGroupsOf(owned: Record<string, number>, byId: Map<number, RawItem>) {
+export function ownedGroupsOf(owned: Record<string, number>, byId: Map<number, Pick<RuleItem, "o">>) {
   const g = new Set<string>();
   for (const id of Object.keys(owned)) {
     const o = byId.get(Number(id))?.o;

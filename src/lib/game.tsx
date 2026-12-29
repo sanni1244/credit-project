@@ -11,7 +11,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Item, RawItem } from "./catalogue-types";
+import type { Item, RuleItem } from "./catalogue-types";
+import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
 import { api, type PublicPlayer, type PublicUser } from "./api";
 import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, type BlockReason, type RuleState } from "./rules";
@@ -24,8 +25,8 @@ type State = RuleState & {
 };
 
 type Action =
-  | { type: "buy"; item: RawItem; qty: number }
-  | { type: "sell"; item: RawItem; qty: number }
+  | { type: "buy"; item: RuleItem; qty: number }
+  | { type: "sell"; item: RuleItem; qty: number }
   | { type: "reset" }
   | { type: "currency"; currency: Currency }
   | { type: "step"; step: State["step"] }
@@ -112,7 +113,7 @@ type GameApi = {
 
 const GameContext = createContext<GameApi | null>(null);
 
-export function GameProvider({ items, children }: { items: Map<number, Item>; children: ReactNode }) {
+export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, initial);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [dbReady, setDbReady] = useState(false);
@@ -223,7 +224,18 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
     [flush],
   );
 
-  const ownedGroups = useMemo(() => ownedGroupsOf(state.owned, items), [state.owned, items]);
+  const storeVersion = useItemStoreVersion();
+  const ownedKey = Object.keys(state.owned).join(",");
+  // Make sure details for everything the player owns are loaded, for the receipt and the group limits.
+  useEffect(() => {
+    if (ownedKey) lookupItems(ownedKey.split(",").map(Number)).catch(() => undefined);
+  }, [ownedKey]);
+  const ownedGroups = useMemo(
+    () => ownedGroupsOf(state.owned, itemStore.map()),
+    // storeVersion changes whenever new item details arrive
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.owned, storeVersion],
+  );
 
   const limitFor = useCallback(
     (item: Item, want: number) => buyLimit(state, item, want, ownedGroups),
@@ -233,7 +245,7 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
   const buy = useCallback(
     (item: Item, want: number) => {
       const s = stateRef.current;
-      const res = buyLimit(s, item, want, ownedGroupsOf(s.owned, items));
+      const res = buyLimit(s, item, want, ownedGroupsOf(s.owned, itemStore.map()));
       if (res.qty > 0) {
         // Keep the ref current so held buttons see the new balance before React re-renders.
         stateRef.current = reducer(s, { type: "buy", item, qty: res.qty });
@@ -242,7 +254,7 @@ export function GameProvider({ items, children }: { items: Map<number, Item>; ch
       }
       return res;
     },
-    [items, enqueue],
+    [enqueue],
   );
 
   const sell = useCallback(

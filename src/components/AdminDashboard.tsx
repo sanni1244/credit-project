@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type VisitorStats } from "@/lib/api";
+import { ItemEditor } from "./ItemEditor";
 import { Spinner, StatTilesSkeleton } from "./Skeleton";
 
 const tiles: [keyof VisitorStats, string][] = [
@@ -91,6 +92,7 @@ export function AdminDashboard() {
             </button>
           </div>
           <p className="mt-3 text-xs text-zinc-500">Updates every 15 seconds. &ldquo;Now&rdquo; means seen in the last 75 seconds.</p>
+          <ItemEditor />
         </>
       )}
     </div>
