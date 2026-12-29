@@ -187,15 +187,15 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 pb-24">
-      <div className="sticky top-[var(--bar-h,96px)] z-10 -mx-4 bg-gradient-to-b from-zinc-50 from-70% to-zinc-50/0 px-4 pb-4 pt-3 dark:from-zinc-950 dark:to-zinc-950/0">
+      <div id="shop-filters" className="relative z-10 scroll-mt-[calc(var(--bar-h,64px)+8px)] pb-3 pt-4">
         <div
           role="search"
           aria-label="Find items"
-          className="rounded-3xl border border-black/5 bg-white/80 p-2 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.18)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/80"
+          className="rounded-2xl border border-black/5 bg-white p-2 shadow-[0_8px_30px_-16px_rgb(0_0_0/0.2)] dark:border-white/10 dark:bg-zinc-900"
         >
           {/* Search plus sort and price, in one bar */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="group relative flex min-w-0 flex-1 items-center rounded-2xl bg-zinc-100/80 transition-colors focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 dark:bg-white/5 dark:focus-within:bg-zinc-900">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center">
+            <div className="group relative flex min-w-0 flex-1 items-center rounded-xl bg-zinc-100/80 ring-emerald-500 transition-[background-color,box-shadow] focus-within:bg-white focus-within:ring-2 dark:bg-white/5 dark:focus-within:bg-zinc-900">
               <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none ml-4 h-[18px] w-[18px] shrink-0 text-zinc-400 transition-colors group-focus-within:text-emerald-600">
                 <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
                 <path d="m13.2 13.2 3.3 3.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -214,13 +214,13 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
                 maxLength={60}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), setQuery(""))}
-                placeholder="Search 5,000 things to buy"
-                className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[15px] outline-none placeholder:text-zinc-400 focus-visible:outline-none"
+                placeholder="Search 5,000+ things to buy"
+                className="h-11 min-w-0 flex-1 bg-transparent px-3 text-[15px] outline-none placeholder:text-zinc-400 focus:outline-none focus-visible:outline-none"
               />
               <div className="mr-2 flex shrink-0 items-center gap-1">
                 {searching && <Spinner className="h-4 w-4 text-emerald-600" label="Searching" />}
                 <AnimatePresence initial={false}>
-                  {query ? (
+                  {query && (
                     <m.button
                       key="clear"
                       type="button"
@@ -238,17 +238,6 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
                         <path d="M5 5l10 10M15 5 5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                       </svg>
                     </m.button>
-                  ) : (
-                    <m.kbd
-                      key="kbd"
-                      aria-hidden
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="hidden rounded-md border border-black/10 bg-white px-1.5 py-0.5 font-sans text-[11px] text-zinc-500 sm:block dark:border-white/10 dark:bg-zinc-800"
-                    >
-                      /
-                    </m.kbd>
                   )}
                 </AnimatePresence>
               </div>
@@ -259,7 +248,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
                 value={band}
                 onChange={setBand}
                 options={PRICE_BANDS.map((b) => ({ value: b.id, label: b.label }))}
-                className="flex-1 sm:w-40 sm:flex-none [&_.field]:h-12 [&_.field]:rounded-2xl [&_.field]:border-transparent [&_.field]:bg-zinc-100/80 [&_.field]:shadow-none dark:[&_.field]:bg-white/5"
+                className="flex-1 md:w-40 md:flex-none [&_.field]:h-11 [&_.field]:rounded-xl [&_.field]:border-transparent [&_.field]:bg-zinc-100/80 [&_.field]:shadow-none dark:[&_.field]:bg-white/5"
               />
               <Select<ItemSort>
                 label="Sort"
@@ -270,13 +259,13 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
                   { value: "price-desc", label: "Priciest first" },
                   { value: "name", label: "A to Z" },
                 ]}
-                className="flex-1 sm:w-40 sm:flex-none [&_.field]:h-12 [&_.field]:rounded-2xl [&_.field]:border-transparent [&_.field]:bg-zinc-100/80 [&_.field]:shadow-none dark:[&_.field]:bg-white/5"
+                className="flex-1 md:w-40 md:flex-none [&_.field]:h-11 [&_.field]:rounded-xl [&_.field]:border-transparent [&_.field]:bg-zinc-100/80 [&_.field]:shadow-none dark:[&_.field]:bg-white/5"
               />
             </div>
           </div>
 
           {/* Quick toggles and result count */}
-          <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-1">
             <Toggle on={affordableOnly} onChange={setAffordableOnly}>
               I can afford it
             </Toggle>
@@ -313,7 +302,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
           </div>
 
           {/* Categories: a scroller with fading edges and arrow buttons */}
-          <div className="relative mt-2">
+          <div className="relative mt-1.5">
             <AnimatePresence>
               {edges.left && (
                 <m.button

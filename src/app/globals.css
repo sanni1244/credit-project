@@ -127,14 +127,16 @@ html[data-locked="1"] {
   display: none;
 }
 
-/* Focus: one clear ring for keyboard users, nothing for mouse clicks. */
-:focus {
-  outline: none;
-}
-:focus-visible {
-  outline: 2px solid #10b981;
-  outline-offset: 2px;
-  border-radius: 8px;
+/* Focus: one clear ring for keyboard users, nothing for mouse clicks. In the base layer so a
+   component can turn it off (for example a field whose wrapper draws the ring). */
+@layer base {
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 2px;
+  }
 }
 
 /* Shared field and button styles live in the components layer so Tailwind utilities (pl-9 and so on) can override them. */
