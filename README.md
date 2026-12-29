@@ -1,6 +1,6 @@
-# Spend Elon Musk's Money (working title)
+# Billion Dollar Man
 
-A web game: spend a $944B fortune on 5,000 real, priced things. Private, work in progress.
+A web game: spend a $944B fortune on real, priced things. Work in progress.
 
 ## Run it
 
