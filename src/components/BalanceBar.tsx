@@ -60,20 +60,23 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
-    let io: IntersectionObserver | undefined;
-    const t = setInterval(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
       const panel = document.getElementById("shop-filters");
-      if (!panel) return;
-      clearInterval(t);
-      io = new IntersectionObserver(([e]) => setFiltersAway(!e.isIntersecting && e.boundingClientRect.top < 0), {
-        rootMargin: `-${el.offsetHeight}px 0px 0px 0px`,
-      });
-      io.observe(panel);
-    }, 300);
+      setFiltersAway(Boolean(panel && panel.getBoundingClientRect().bottom < el.offsetHeight));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
     return () => {
       ro.disconnect();
-      io?.disconnect();
-      clearInterval(t);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
     };
   }, []);
 
