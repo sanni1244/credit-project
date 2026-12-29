@@ -103,7 +103,7 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ duration: 0.18 }}
-                className="absolute inset-0 flex items-center justify-center gap-1 rounded-lg bg-white/60 text-[11px] font-semibold text-zinc-600 ring-1 ring-black/5 backdrop-blur-md dark:bg-zinc-900/60 dark:text-zinc-300 dark:ring-white/10"
+                className="absolute inset-0 flex items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-white/60 px-1 text-[11px] font-semibold text-zinc-600 ring-1 ring-black/5 backdrop-blur-md dark:bg-zinc-900/60 dark:text-zinc-300 dark:ring-white/10"
               >
                 <LockIcon />
                 {lock[0]}
