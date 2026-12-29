@@ -1,6 +1,6 @@
 "use client";
 
-export type PublicUser = { name: string; email: string; adultOk: boolean; isAdmin: boolean };
+export type PublicUser = { name: string; email: string; adultOk: boolean; needsTerms: boolean; isAdmin: boolean };
 export type PublicPlayer = {
   balanceCents: number;
   owned: Record<string, number>;
@@ -33,7 +33,9 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 export const api = {
   me: () => call<{ user: PublicUser | null; player: PublicPlayer | null; db: boolean }>("/api/me"),
-  signup: (b: { email: string; password: string; name: string }) => call<{ user: PublicUser }>("/api/auth/signup", b),
+  signup: (b: { email: string; password: string; name: string; over18: boolean; acceptTerms: boolean }) =>
+    call<{ user: PublicUser }>("/api/auth/signup", b),
+  acceptTerms: () => call<{ user: PublicUser }>("/api/auth/accept-terms", { over18: true, acceptTerms: true }),
   login: (b: { email: string; password: string }) => call<{ user: PublicUser }>("/api/auth/login", b),
   logout: () => call<object>("/api/auth/logout", {}),
   trade: (itemId: number, side: "buy" | "sell", qty: number) =>

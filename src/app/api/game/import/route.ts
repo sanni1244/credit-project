@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { requireUser } from "@/server/auth";
+import { adultAllowed, requireUser, termsCurrent } from "@/server/auth";
+import { HttpError } from "@/server/http";
 import { getDb } from "@/server/db";
 import { assertSameOrigin, handle, json, readJson } from "@/server/http";
 import { importGuest, publicPlayer } from "@/server/players";
@@ -16,9 +17,10 @@ const Body = z
 export const POST = handle(async (req) => {
   assertSameOrigin(req);
   const user = await requireUser();
+  if (!termsCurrent(user)) throw new HttpError(403, "terms", "Please accept the updated Terms to keep playing.");
   await rateLimit("import", user._id.toHexString(), 5, 3600);
   const body = await readJson(req, Body, 200_000);
   const db = await getDb();
-  const { player, result } = await importGuest(db, user._id, user.adultOk, body.owned);
+  const { player, result } = await importGuest(db, user._id, adultAllowed(user), body.owned);
   return json({ ok: true, ...(result as object), player: publicPlayer(player) });
 });

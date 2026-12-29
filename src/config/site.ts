@@ -17,5 +17,6 @@ export const SITE = {
     "net worth game",
     "free online game",
   ],
+  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "",
   themeColor: "#047857",
 } as const;

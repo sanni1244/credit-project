@@ -18,7 +18,7 @@ export const GAME = {
   signupGateUsd: 10_000_000_000,
 
   // 18+ items stay hidden unless this is on AND the player signed up and passed the age check.
-  adultCategoryEnabled: false,
+  adultCategoryEnabled: true,
 
   // Ten-minute Rush rules from the plan (not wired into the UI yet).
   rush: {

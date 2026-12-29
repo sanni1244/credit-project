@@ -5,8 +5,17 @@ import { getDb } from "@/server/db";
 import { HttpError, assertSameOrigin, clientIp, handle, json, readJson } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
 import { ObjectId } from "mongodb";
+import { MIN_AGE, TERMS_VERSION } from "@/config/legal";
 
-const Body = z.object({ email: emailSchema, password: passwordSchema, name: nameSchema }).strict();
+const Body = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+    name: nameSchema,
+    over18: z.literal(true, { message: `You need to be ${MIN_AGE} or older to sign up.` }),
+    acceptTerms: z.literal(true, { message: "Please accept the Terms to sign up." }),
+  })
+  .strict();
 
 export const POST = handle(async (req) => {
   assertSameOrigin(req);
@@ -18,7 +27,10 @@ export const POST = handle(async (req) => {
     email: body.email,
     name: body.name,
     passwordHash: await hashPassword(body.password),
-    adultOk: false,
+    adultOk: true,
+    adultConfirmedAt: new Date(),
+    termsVersion: TERMS_VERSION,
+    termsAcceptedAt: new Date(),
     createdAt: new Date(),
   };
   try {

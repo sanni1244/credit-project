@@ -38,19 +38,19 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function useCategories() {
+export function useCategories(adult = false) {
   return useQuery({
-    queryKey: ["categories"],
-    queryFn: () => getJson<{ categories: CategoryCount[] }>("/api/categories").then((r) => r.categories),
+    queryKey: ["categories", adult],
+    queryFn: () => getJson<{ categories: CategoryCount[] }>(adult ? "/api/categories?adult=1" : "/api/categories").then((r) => r.categories),
     staleTime: 5 * 60_000,
   });
 }
 
 export type ItemFilters = Omit<ItemQuery, "cursor" | "limit">;
 
-export function useItemPages(filters: ItemFilters, enabled = true) {
+export function useItemPages(filters: ItemFilters, enabled = true, adult = false) {
   return useInfiniteQuery({
-    queryKey: ["items", filters],
+    queryKey: ["items", filters, adult],
     enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) => {
@@ -60,6 +60,7 @@ export function useItemPages(filters: ItemFilters, enabled = true) {
       if (filters.min !== undefined) params.set("min", String(filters.min));
       if (filters.max !== undefined) params.set("max", String(filters.max));
       if (pageParam) params.set("cursor", pageParam);
+      if (adult) params.set("adult", "1");
       const page = await getJson<ItemPage>(`/api/items?${params}`, { signal });
       itemStore.add(page.items);
       return page;

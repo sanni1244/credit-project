@@ -67,3 +67,10 @@ Locally, run `vercel env pull .env.local` or copy `.env.example` to `.env.local`
 1. 10-minute Rush mode (timer, rules in `GAME.rush`) and its leaderboard
 2. Saint or Villain meters (good / bad points are already in the catalogue)
 3. President of the World vote
+
+## Terms, Privacy and 18+ items
+
+- Sign-up needs two ticked boxes: the player is 18 or older, and accepts the Terms and Privacy notice. The server checks both too.
+- 18+ items show only to signed-in players who confirmed their age and accepted the current Terms.
+- The text is in `src/app/terms/page.tsx` and `src/app/privacy/page.tsx`. **Whenever the game changes** (new modes, ads, payments, data kept, age rules), update those pages and bump `TERMS_VERSION` and `TERMS_UPDATED` in `src/config/legal.ts`. Players with an older version are asked to accept again, and can't save trades until they do.
+- Set `NEXT_PUBLIC_CONTACT_EMAIL` in Vercel to show a contact email on both pages.

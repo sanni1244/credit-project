@@ -14,6 +14,7 @@ import { toast } from "sonner";
 const AuthDialog = dynamic(() => import("./AuthDialog"), { ssr: false });
 const Receipt = dynamic(() => import("./Receipt"), { ssr: false });
 const SignupGate = dynamic(() => import("./SignupGate"), { ssr: false });
+const TermsGate = dynamic(() => import("./TermsGate"), { ssr: false });
 
 export function Game() {
   useHeartbeat(true);
@@ -27,7 +28,8 @@ export function Game() {
 }
 
 function GameScreen() {
-  const { syncError } = useGame();
+  const { syncError, user } = useGame();
+  const [termsLater, setTermsLater] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [auth, setAuth] = useState<null | "signup" | "login">(null);
@@ -64,6 +66,7 @@ function GameScreen() {
             }}
           />
         )}
+        {user?.needsTerms && !termsLater && !auth && <TermsGate key="terms" onLater={() => setTermsLater(true)} />}
         {auth && <AuthDialog key={`auth-${auth}`} initialMode={auth} onClose={() => setAuth(null)} />}
       </AnimatePresence>
     </>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Game } from "@/components/Game";
 import { GAME } from "@/config/game";
 import { SITE } from "@/config/site";
@@ -35,6 +36,17 @@ export default function Home() {
         </p>
       </section>
       <Game />
+      <footer className="border-t border-black/5 px-4 py-8 text-center text-xs text-zinc-500 dark:border-white/10">
+        <p>A parody game. Not linked to Elon Musk or any company named. Prices are estimates.</p>
+        <nav aria-label="Legal" className="mt-2 flex justify-center gap-4">
+          <Link href="/terms" className="hover:text-zinc-900 hover:underline dark:hover:text-white">
+            Terms
+          </Link>
+          <Link href="/privacy" className="hover:text-zinc-900 hover:underline dark:hover:text-white">
+            Privacy
+          </Link>
+        </nav>
+      </footer>
     </main>
   );
 }

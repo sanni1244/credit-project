@@ -99,7 +99,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const categories = useCategories();
+  const categories = useCategories(state.adultAllowed);
   const priceBand = PRICE_BANDS.find((b) => b.id === band)!;
   const affordMax = affordableOnly ? roundDown(balance) : undefined;
   const filters: ItemFilters = {
@@ -109,7 +109,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
     min: priceBand.min,
     max: priceBand.max !== undefined && affordMax !== undefined ? Math.min(priceBand.max, affordMax) : (priceBand.max ?? affordMax),
   };
-  const pages = useItemPages(filters, !ownedOnly);
+  const pages = useItemPages(filters, !ownedOnly, state.adultAllowed);
 
   // "Things I own" is filtered in the browser from the player's own items.
   const storeVersion = useItemStoreVersion();

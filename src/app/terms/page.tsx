@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import { LegalPage } from "@/components/LegalPage";
+import { GAME } from "@/config/game";
+import { MIN_AGE } from "@/config/legal";
+import { SITE } from "@/config/site";
+
+export const metadata: Metadata = {
+  title: "Terms",
+  description: `The rules for playing ${SITE.name}.`,
+  alternates: { canonical: "/terms" },
+};
+
+const billions = (n: number) => `$${(n / 1e9).toLocaleString()} billion`;
+
+export default function TermsPage() {
+  return (
+    <LegalPage
+      title="Terms"
+      intro={`These Terms are the rules for playing ${SITE.name}. By making an account you agree to them. If you play without an account, they still apply to how you use the site.`}
+    >
+      <section>
+        <h2>1. It&apos;s a game, not real money</h2>
+        <ul>
+          <li>{`${SITE.name} is a free game. The ${billions(GAME.fortuneUsd)} you spend is pretend money, and nothing you "buy" is real, delivered or owned by you.`}</li>
+          <li>No real payments happen in the game. We will never ask for your card or bank details to play.</li>
+          <li>Game money, items and scores have no cash value and can&apos;t be sold, swapped or withdrawn.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>2. Prices are estimates</h2>
+        <ul>
+          <li>Prices come from public sources on the dates we list, and some are our own estimates. They may be out of date or wrong.</li>
+          <li>Don&apos;t use them for real buying, investing or money decisions. Nothing here is financial advice.</li>
+          <li>We may change prices, items, limits and game rules at any time to keep the game fair and fun.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Parody, and no connection to real people or brands</h2>
+        <ul>
+          <li>The game is a parody about extreme wealth. It is not made, endorsed or sponsored by Elon Musk, or by any company, country, team or person named in it.</li>
+          <li>Product and company names belong to their owners and are used only to describe things you can pretend to buy.</li>
+          <li>Some items are satire (for example &ldquo;bad deeds&rdquo;). They don&apos;t describe real events, and they aren&apos;t encouragement to do anything.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{`4. Accounts are for people ${MIN_AGE} and older`}</h2>
+        <ul>
+          <li>{`You can play as a guest. To make an account you must be ${MIN_AGE} or older, and you confirm this when you sign up.`}</li>
+          <li>{`Signed-in players can see a small section of adult items (for example condoms and adult products). If you are under ${MIN_AGE}, don't make an account.`}</li>
+          <li>Give a real email address you control, keep your password private, and don&apos;t share or sell your account.</li>
+          <li>We may close an account that was made for someone under the minimum age.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>5. Play fair</h2>
+        <ul>
+          <li>Don&apos;t use bots, scripts or tricks to get around buying limits, rate limits or the guest limit.</li>
+          <li>Don&apos;t try to break, overload or get unauthorised access to the site, other accounts or our database.</li>
+          <li>Pick a display name that isn&apos;t offensive, hateful, sexual or pretending to be someone else.</li>
+          <li>We may reset scores, remove names or suspend accounts that break these rules.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>6. Game features that change</h2>
+        <p>
+          Some features are still being built, such as timed Rush rounds, leaderboards, President of the World and good-or-bad
+          scoring. When they arrive, their rules will be shown in the game and added to these Terms.
+        </p>
+      </section>
+
+      <section>
+        <h2>7. Your data</h2>
+        <p>
+          How we handle your email, name and game saves is explained in the <a className="text-emerald-700 underline dark:text-emerald-400" href="/privacy">Privacy notice</a>.
+        </p>
+      </section>
+
+      <section>
+        <h2>8. No guarantees</h2>
+        <ul>
+          <li>The game is provided as it is. It may have bugs, go offline, or lose saves, and we can change or stop it at any time.</li>
+          <li>As far as the law allows, we aren&apos;t responsible for any loss that comes from using the game or relying on its prices.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>9. Changes to these Terms</h2>
+        <p>
+          When the game changes, we update these Terms and the version date at the top. If you have an account, we&apos;ll ask you to
+          accept the new version the next time you visit. If you don&apos;t accept, you can still play as a guest or ask us to delete
+          your account.
+        </p>
+      </section>
+
+      <section>
+        <h2>10. Law</h2>
+        <p>These Terms are governed by the laws of the Federal Republic of Nigeria.</p>
+      </section>
+    </LegalPage>
+  );
+}

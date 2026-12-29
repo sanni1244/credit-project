@@ -5,6 +5,8 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { useGame } from "@/lib/game";
 import { Spinner } from "./Skeleton";
+import { Checkbox } from "./ui/Checkbox";
+import { MIN_AGE } from "@/config/legal";
 import { toast } from "sonner";
 import { CloseButton, Modal } from "./Motion";
 
@@ -21,6 +23,8 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const name = String(form.get("name") ?? "").trim();
+    const over18 = form.get("over18") === "on";
+    const acceptTerms = form.get("acceptTerms") === "on";
     const problem =
       mode === "signup" && name.length < 2
         ? ["name", "Add a name of at least 2 characters."]
@@ -28,7 +32,11 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
           ? ["email", "That email doesn't look right."]
           : password.length < (mode === "signup" ? 8 : 1)
             ? ["password", mode === "signup" ? "Use a password of at least 8 characters." : "Enter your password."]
-            : null;
+            : mode === "signup" && !over18
+              ? ["over18", `You need to be ${MIN_AGE} or older to sign up.`]
+              : mode === "signup" && !acceptTerms
+                ? ["acceptTerms", "Please accept the Terms to sign up."]
+                : null;
     if (problem) {
       setInvalid(problem[0]);
       e.currentTarget.querySelector<HTMLInputElement>(`[name="${problem[0]}"]`)?.focus();
@@ -38,7 +46,7 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
     setInvalid(null);
     setBusy(true);
     try {
-      const res = mode === "signup" ? await api.signup({ email, password, name }) : await api.login({ email, password });
+      const res = mode === "signup" ? await api.signup({ email, password, name, over18, acceptTerms }) : await api.login({ email, password });
       await signedIn(res.user, null);
       toast.success(mode === "signup" ? `Welcome, ${res.user.name}` : `Welcome back, ${res.user.name}`, {
         id: "auth",
@@ -125,6 +133,26 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
                 </span>
               )}
             </label>
+            {mode === "signup" && (
+              <div className="mt-4 space-y-2.5 rounded-xl bg-zinc-50 p-3 dark:bg-white/5">
+                <Checkbox name="over18" required aria-invalid={bad("over18")} className="items-start">
+                  {`I'm ${MIN_AGE} or older`}
+                </Checkbox>
+                <Checkbox name="acceptTerms" required aria-invalid={bad("acceptTerms")} className="items-start">
+                  <span>
+                    I agree to the{" "}
+                    <Link href="/terms" target="_blank" className="font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">
+                      Terms
+                    </Link>{" "}
+                    and{" "}
+                    <Link href="/privacy" target="_blank" className="font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">
+                      Privacy notice
+                    </Link>
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </span>
+                </Checkbox>
+              </div>
+            )}
             <button
               type="submit"
               disabled={busy}

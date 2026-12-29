@@ -6,6 +6,7 @@ import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { getDb } from "./db";
 import { HttpError } from "./http";
+import { TERMS_VERSION } from "@/config/legal";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -17,7 +18,12 @@ export type UserDoc = {
   email: string;
   name: string;
   passwordHash: string;
+  /** The player confirmed they are 18 or older. */
   adultOk: boolean;
+  adultConfirmedAt?: Date;
+  /** Which version of the Terms the player last accepted. */
+  termsVersion?: string;
+  termsAcceptedAt?: Date;
   createdAt: Date;
 };
 type SessionDoc = { _id?: ObjectId; tokenHash: string; userId: ObjectId; createdAt: Date; expiresAt: Date };
@@ -111,4 +117,15 @@ export async function requireAdmin() {
   return user;
 }
 
-export const publicUser = (u: UserDoc) => ({ name: u.name, email: u.email, adultOk: u.adultOk, isAdmin: isAdmin(u) });
+export const termsCurrent = (u: Pick<UserDoc, "termsVersion">) => u.termsVersion === TERMS_VERSION;
+
+/** 18+ items only for players who confirmed their age and accepted the current Terms. */
+export const adultAllowed = (u: UserDoc | null) => Boolean(u && u.adultOk && termsCurrent(u));
+
+export const publicUser = (u: UserDoc) => ({
+  name: u.name,
+  email: u.email,
+  adultOk: adultAllowed(u),
+  needsTerms: !termsCurrent(u),
+  isAdmin: isAdmin(u),
+});
