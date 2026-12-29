@@ -187,7 +187,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 pb-24">
-      <div className="sticky top-[var(--bar-h,96px)] z-10 -mx-4 px-4 pb-3 pt-3">
+      <div className="sticky top-[var(--bar-h,96px)] z-10 -mx-4 bg-gradient-to-b from-zinc-50 from-70% to-zinc-50/0 px-4 pb-4 pt-3 dark:from-zinc-950 dark:to-zinc-950/0">
         <div
           role="search"
           aria-label="Find items"
