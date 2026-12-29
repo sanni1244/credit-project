@@ -19,6 +19,8 @@ const lockText: Record<BlockReason, [short: string, long: string]> = {
   requires: ["Locked", "Needs another item first"],
   notoriety: ["Locked", "Needs Notoriety (coming soon)"],
   unavailable: ["Sold out", "No longer for sale"],
+  restricted: ["Coming soon", "Items over $50B aren't for sale yet"],
+  "one-each": ["Owned", "Items over $1B are one per player"],
 };
 
 function LockIcon() {

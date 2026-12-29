@@ -12,7 +12,9 @@ export type BlockReason =
   | "adult"
   | "requires"
   | "notoriety"
-  | "unavailable";
+  | "unavailable"
+  | "restricted"
+  | "one-each";
 
 export type RuleState = {
   balanceCents: number;
@@ -35,6 +37,7 @@ export function buyLimit(
   ownedGroups: Set<string>,
 ): { qty: number; reason?: BlockReason } {
   if (item.h) return { qty: 0, reason: "unavailable" };
+  if (item.p > GAME.maxBuyPriceUsd) return { qty: 0, reason: "restricted" };
   if (item.a && !(GAME.adultCategoryEnabled && s.adultAllowed)) return { qty: 0, reason: "adult" };
   if (item.l && !s.signedUp) return { qty: 0, reason: "signup" };
   if (item.q !== undefined && !(s.owned[item.q] > 0)) return { qty: 0, reason: "requires" };
@@ -54,6 +57,7 @@ export function buyLimit(
   };
 
   if (item.u) cap(1 - have, "owned");
+  else if (item.p > GAME.oneEachAboveUsd) cap(1 - have, "one-each");
   if (item.d) {
     const boughtToday = s.today.day === dayKey() ? (s.today.counts[item.i] ?? 0) : 0;
     cap(item.d - boughtToday, "cap");

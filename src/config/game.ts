@@ -5,6 +5,12 @@ export const GAME = {
   nairaPerUsd: 1398.68,
   nairaRateDate: "16 Dec 2026",
 
+  // Items priced above this can be owned once per player.
+  oneEachAboveUsd: 1_000_000_000,
+
+  // Items priced above this can't be bought for now (big companies, countries, planets).
+  maxBuyPriceUsd: 50_000_000_000,
+
   // Largest quantity one buy or sell request can ask for.
   maxQtyPerRequest: 1_000_000,
 
