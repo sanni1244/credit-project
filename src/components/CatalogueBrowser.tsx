@@ -21,7 +21,7 @@ const PRICE_BANDS = [
   { id: "t", label: "Over $1B", min: 1e9, max: undefined },
 ] as const;
 
-const ROW_HEIGHT = 200;
+const ROW_HEIGHT = 228;
 const GAP = 12;
 
 function useListLayout(el: HTMLDivElement | null) {
@@ -187,7 +187,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 pb-24">
-      <div className="sticky top-[76px] z-10 -mx-4 px-4 pb-3 pt-3">
+      <div className="sticky top-[var(--bar-h,96px)] z-10 -mx-4 px-4 pb-3 pt-3">
         <div
           role="search"
           aria-label="Find items"

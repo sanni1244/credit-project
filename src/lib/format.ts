@@ -2,27 +2,50 @@ import { GAME } from "@/config/game";
 
 export type Currency = "USD" | "NGN";
 
-const units: [number, string][] = [
-  [1e12, "T"],
-  [1e9, "B"],
-  [1e6, "M"],
-  [1e3, "K"],
+const UNITS: [size: number, short: string, word: string][] = [
+  [1e12, "T", "trillion"],
+  [1e9, "B", "billion"],
+  [1e6, "M", "million"],
+  [1e3, "K", "thousand"],
 ];
 
-export function money(usd: number, currency: Currency = "USD", compact = true): string {
-  const value = currency === "NGN" ? usd * GAME.nairaPerUsd : usd;
-  const sign = currency === "NGN" ? "₦" : "$";
-  const neg = value < 0 ? "-" : "";
+export const symbolOf = (c: Currency) => (c === "NGN" ? "₦" : "$");
+export const toCurrency = (usd: number, c: Currency) => (c === "NGN" ? usd * GAME.nairaPerUsd : usd);
+
+export type MoneyParts = { neg: boolean; symbol: string; number: string; unit: string };
+
+/**
+ * Splits a price into symbol, number and unit so the UI can size each part.
+ * compact: "1.25" + "M"; words: "1.25" + "million"; full: "1,250,000".
+ * Thousands stay as plain digits ("12,500") because "12.5K" reads oddly for prices.
+ */
+export function moneyParts(usd: number, currency: Currency = "USD", mode: "compact" | "words" | "full" = "compact"): MoneyParts {
+  const value = toCurrency(usd, currency);
   const abs = Math.abs(value);
-  if (compact) {
-    for (const [size, suffix] of units) {
+  const base = { neg: value < 0, symbol: symbolOf(currency) };
+  if (mode !== "full") {
+    for (const [size, short, word] of UNITS) {
+      if (size === 1e3) break;
       if (abs >= size) {
         const n = abs / size;
-        return `${neg}${sign}${n >= 100 ? n.toFixed(0) : n.toFixed(n >= 10 ? 1 : 2)}${suffix}`;
+        const digits = n >= 100 ? 0 : n >= 10 ? 1 : 2;
+        return { ...base, number: trim(n.toFixed(digits)), unit: mode === "words" ? word : short };
       }
     }
   }
-  return `${neg}${sign}${abs.toLocaleString("en-US", { maximumFractionDigits: abs < 100 ? 2 : 0 })}`;
+  return { ...base, number: abs.toLocaleString("en-US", { maximumFractionDigits: abs < 100 ? 2 : 0 }), unit: "" };
+}
+
+const trim = (s: string) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);
+
+export function money(usd: number, currency: Currency = "USD", compact = true): string {
+  const p = moneyParts(usd, currency, compact ? "compact" : "full");
+  return `${p.neg ? "-" : ""}${p.symbol}${p.number}${p.unit}`;
+}
+
+export function moneyWords(usd: number, currency: Currency = "USD"): string {
+  const p = moneyParts(usd, currency, "words");
+  return `${p.neg ? "-" : ""}${p.symbol}${p.number}${p.unit ? ` ${p.unit}` : ""}`;
 }
 
 export function moneyFull(usd: number, currency: Currency = "USD"): string {

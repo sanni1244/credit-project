@@ -26,13 +26,18 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
-      <section className="bg-emerald-950 px-4 py-6 text-center text-white">
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-          Billion <span className="text-amber-300">Dollar Man</span>
+      <section className="relative overflow-hidden bg-emerald-950 px-4 pb-8 pt-9 text-center text-white">
+        <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[42rem] -translate-x-1/2 rounded-full bg-amber-300/15 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.07)_1px,transparent_0)] [background-size:22px_22px]" />
+        <p className="relative mx-auto mb-3 w-fit rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100 ring-1 ring-white/10">
+          A free money game
+        </p>
+        <h1 className="relative text-4xl font-extrabold tracking-tight sm:text-5xl">
+          Billion <span className="bg-gradient-to-b from-yellow-200 to-amber-400 bg-clip-text text-transparent">Dollar Man</span>
         </h1>
-        <p className="mx-auto mt-2 max-w-xl text-sm text-emerald-100 sm:text-base">
-          You have ${(GAME.fortuneUsd / 1e9).toFixed(0)} billion, the fortune of the world&apos;s richest man. Spend
-          it on real things at real prices, from a Big Mac to superyachts, jets, companies and whole countries.
+        <p className="relative mx-auto mt-3 max-w-xl text-sm text-emerald-100/90 sm:text-base">
+          You have ${(GAME.fortuneUsd / 1e9).toFixed(0)} billion, the fortune of the world&apos;s richest man. Spend it on real
+          things at real prices, from a Big Mac to superyachts, jets, companies and whole countries.
         </p>
       </section>
       <Game />

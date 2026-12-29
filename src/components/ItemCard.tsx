@@ -1,37 +1,30 @@
 "use client";
 
-import { Tooltip } from "./ui/Tooltip";
-import { CategoryIcon } from "./CategoryIcon";
 import { AnimatePresence, m } from "motion/react";
 import { memo } from "react";
 import type { Item } from "@/lib/catalogue-types";
-import { money, type Currency } from "@/lib/format";
+import type { Currency } from "@/lib/format";
 import type { BlockReason } from "@/lib/game";
 import { useHold } from "@/lib/use-hold";
+import { CategoryIcon } from "./CategoryIcon";
+import { Money } from "./Money";
 
-// Short words on the frosted lock; the full sentence is the tooltip.
-const lockText: Record<BlockReason, [short: string, long: string]> = {
-  signup: ["Sign up", "Sign up to unlock this item"],
-  "signup-gate": ["Sign up", "Sign up to spend past the $10B guest limit"],
-  owned: ["Owned", "There's only one, and it's yours"],
-  cap: ["Limit today", "You've reached today's limit for this item"],
-  funds: ["Too pricey", "Not enough money left"],
-  group: ["Have one", "You can own one of these at a time"],
-  adult: ["18+", "Adults only"],
-  requires: ["Locked", "Needs another item first"],
-  notoriety: ["Locked", "Needs Notoriety (coming soon)"],
-  unavailable: ["Sold out", "No longer for sale"],
-  restricted: ["Coming soon", "Items over $50B aren't for sale yet"],
-  "one-each": ["Owned", "Items over $1B are one per player"],
+// Why Buy is off, in a few calm words.
+const lockText: Record<BlockReason, string> = {
+  signup: "Sign up to unlock",
+  "signup-gate": "Sign up to keep spending",
+  owned: "One of a kind, and it's yours",
+  cap: "Daily limit reached",
+  funds: "Not enough money left",
+  group: "You can own one of these at a time",
+  adult: "Adults only",
+  requires: "Needs another item first",
+  notoriety: "Needs Notoriety (coming soon)",
+  unavailable: "No longer for sale",
+  restricted: "Over $50B: not for sale yet",
+  "one-each": "One per player, and it's yours",
 };
-
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden className="h-3.5 w-3.5" fill="currentColor">
-      <path d="M10 2a4 4 0 0 0-4 4v2H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-1V6a4 4 0 0 0-4-4Zm-2 6V6a2 2 0 1 1 4 0v2H8Z" />
-    </svg>
-  );
-}
+const opensSignup = (r?: BlockReason) => r === "signup" || r === "signup-gate";
 
 type Props = {
   item: Item;
@@ -45,82 +38,86 @@ type Props = {
   onLocked: (reason: BlockReason) => void;
 };
 
-const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}K` : String(n));
+const compactCount = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}K` : n.toLocaleString());
 
 export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, reason, step, onBuy, onSell, onLocked }: Props) {
   const blocked = canBuy === 0;
   const buyHold = useHold((mult) => onBuy(item, step * mult));
   const sellHold = useHold((mult) => onSell(item, step * mult));
-  const btn = "w-full touch-manipulation select-none rounded-lg py-1.5 text-sm font-semibold transition-colors disabled:opacity-40";
-  const lock = blocked && reason ? lockText[reason] : null;
+  const note = blocked && reason ? lockText[reason] : null;
+  const signup = blocked && opensSignup(reason);
 
   return (
     <m.article
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      whileHover={{ y: -2 }}
-      className={`group flex h-full flex-col justify-between rounded-xl border bg-white p-3 shadow-sm transition-shadow hover:shadow-md dark:bg-zinc-900 ${
-        owned > 0 ? "border-emerald-500/40" : "border-black/10 dark:border-white/10"
+      className={`group relative flex h-full flex-col rounded-2xl bg-white p-3.5 ring-1 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-14px_rgb(0_0_0/0.3)] dark:bg-zinc-900 ${
+        owned > 0 ? "ring-emerald-500/40" : "ring-black/[0.07] dark:ring-white/10"
       }`}
     >
-      <div className="min-w-0">
-        <div className="mb-1.5 flex items-center gap-2">
-          <CategoryIcon name={item.category} />
-          <p className="min-w-0 truncate text-[11px] uppercase tracking-wide text-zinc-500">{item.category}</p>
-        </div>
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug">
-          {item.n}
-        </h3>
-        <p className="mt-1 font-mono text-base font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-          {money(item.p, currency)}
-        </p>
-      </div>
-      <div className="mt-2 flex items-center gap-2">
-        <m.button whileTap={{ scale: 0.94 }} type="button" {...sellHold} disabled={owned === 0} className={`${btn} flex-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800`} aria-label={`Sell ${item.n}. Hold to sell faster.`}>
-          Sell
-        </m.button>
-        <span className="relative h-5 w-12 overflow-hidden text-center font-mono text-sm tabular-nums">
-          <span className="sr-only">{`You own ${owned.toLocaleString()}`}</span>
-          <AnimatePresence initial={false} mode="popLayout">
+      <div className="flex items-start justify-between gap-2">
+        <CategoryIcon name={item.category} />
+        <AnimatePresence initial={false}>
+          {owned > 0 && (
             <m.span
-              key={owned}
-              aria-hidden
-              className="absolute inset-0"
-              initial={{ y: 12, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -12, opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              key="owned"
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.85 }}
+              className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-300"
             >
-              {short(owned)}
+              {`Own ${compactCount(owned)}`}
             </m.span>
-          </AnimatePresence>
-        </span>
-        <Tooltip text={lock?.[1]} className="flex flex-1">
-        <div className="relative flex-1">
-          <m.button whileTap={{ scale: 0.94 }} type="button" {...buyHold} disabled={blocked} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`} aria-label={`Buy ${item.n}. Hold to buy faster.`}>
-            Buy{step > 1 ? ` x${step}` : ""}
-          </m.button>
-          <AnimatePresence>
-            {lock && (
-              <m.button
-                type="button"
-                key="lock"
-                aria-label={`${lock[0]}: ${lock[1]}`}
-                onClick={() => reason && onLocked(reason)}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={{ duration: 0.18 }}
-                className="absolute inset-0 flex items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-white/60 px-1 text-[11px] font-semibold text-zinc-600 ring-1 ring-black/5 backdrop-blur-md dark:bg-zinc-900/60 dark:text-zinc-300 dark:ring-white/10"
-              >
-                <LockIcon />
-                {lock[0]}
-              </m.button>
-            )}
-          </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <p className="mt-2 truncate text-[11px] font-medium uppercase tracking-wide text-zinc-400">{item.category}</p>
+      <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-5 text-zinc-900 dark:text-zinc-50">{item.n}</h3>
+      <Money usd={item.p} currency={currency} className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-400" />
+
+      <div className="mt-auto pt-2">
+        <p className={`mb-1.5 flex h-4 items-center gap-1 truncate text-[11px] font-medium ${note ? "text-amber-700 dark:text-amber-300" : "text-transparent"}`}>
+          {note && (
+            <>
+              <svg viewBox="0 0 20 20" aria-hidden className="h-3 w-3 shrink-0" fill="currentColor">
+                <path d="M10 2a4 4 0 0 0-4 4v2H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-1V6a4 4 0 0 0-4-4Zm-2 6V6a2 2 0 1 1 4 0v2H8Z" />
+              </svg>
+              {note}
+            </>
+          )}
+        </p>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            {...sellHold}
+            disabled={owned === 0}
+            aria-label={`Sell ${item.n}. Hold to sell faster.`}
+            className="h-9 flex-1 touch-manipulation select-none rounded-xl bg-zinc-100 text-sm font-semibold text-zinc-700 transition-[background-color,transform] hover:bg-zinc-200 active:scale-95 disabled:pointer-events-none disabled:opacity-35 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
+          >
+            Sell
+          </button>
+          {signup ? (
+            <button
+              type="button"
+              onClick={() => reason && onLocked(reason)}
+              className="h-9 flex-[1.4] rounded-xl bg-amber-400 text-sm font-semibold text-amber-950 transition-[background-color,transform] hover:bg-amber-300 active:scale-95"
+            >
+              Sign up
+            </button>
+          ) : (
+            <button
+              type="button"
+              {...buyHold}
+              disabled={blocked}
+              aria-label={`Buy ${item.n}${step > 1 ? `, ${step} at a time` : ""}. Hold to buy faster.`}
+              className="h-9 flex-[1.4] touch-manipulation select-none rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 text-sm font-semibold text-white shadow-[0_6px_14px_-8px_rgb(4_120_87/0.9)] transition-[filter,transform] hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:from-zinc-200 disabled:to-zinc-200 disabled:text-zinc-400 disabled:shadow-none dark:disabled:from-white/10 dark:disabled:to-white/10"
+            >
+              {step > 1 ? `Buy ×${step}` : "Buy"}
+            </button>
+          )}
         </div>
-        </Tooltip>
       </div>
     </m.article>
   );

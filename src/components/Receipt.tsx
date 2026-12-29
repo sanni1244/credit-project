@@ -5,7 +5,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { GAME } from "@/config/game";
 import { itemStore, useItemStoreVersion } from "@/lib/catalogue";
-import { money } from "@/lib/format";
+import { money, type Currency } from "@/lib/format";
+import type { Item } from "@/lib/catalogue-types";
+import { useHold } from "@/lib/use-hold";
+import { CategoryIcon } from "./CategoryIcon";
+import { Money } from "./Money";
 import { useGame } from "@/lib/game";
 import { CloseButton, Modal } from "./Motion";
 import { Skeleton } from "./Skeleton";
@@ -38,7 +42,7 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
           </span>
         </div>
         <p className="relative mt-3 text-xs text-emerald-100">Total spent</p>
-        <p className="relative font-mono text-3xl font-bold tabular-nums text-amber-300">{money(spent, state.currency)}</p>
+        <Money usd={spent} currency={state.currency} mode="words" className="relative text-3xl font-extrabold tracking-tight text-amber-300" />
         <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-black/20" aria-hidden>
           <m.div className="h-full rounded-full bg-amber-300" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 22 }} />
         </div>
@@ -60,38 +64,11 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
             Nothing bought yet. Go spend some billions.
           </li>
         )}
-        {lines.map(({ item, qty }, i) => {
-          const total = item.p * qty;
-          const share = spent > 0 ? (total / spent) * 100 : 0;
-          return (
-            <m.li
-              key={item.i}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i, 12) * 0.025 }}
-              className="group rounded-2xl px-3 py-2.5 transition-colors hover:bg-zinc-100/80 dark:hover:bg-white/5"
-            >
-              <div className="flex items-start gap-3">
-                <span aria-hidden className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs text-zinc-400">
-                  {i + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-medium leading-snug">{item.n}</p>
-                  <p className="mt-0.5 flex items-center gap-2 text-xs text-zinc-500">
-                    <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-mono tabular-nums text-zinc-600 dark:bg-white/10 dark:text-zinc-300">
-                      {`x${qty.toLocaleString()}`}
-                    </span>
-                    <span className="truncate">{item.category}</span>
-                  </p>
-                </div>
-                <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{money(total, state.currency)}</span>
-              </div>
-              <div className="ml-8 mt-2 h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10" aria-hidden>
-                <div className="h-full rounded-full bg-emerald-500/70" style={{ width: `${Math.max(share, 1)}%` }} />
-              </div>
-            </m.li>
-          );
-        })}
+        <AnimatePresence initial={false}>
+          {lines.map(({ item, qty }, i) => (
+            <ReceiptLine key={item.i} item={item} qty={qty} rank={i + 1} spent={spent} currency={state.currency} />
+          ))}
+        </AnimatePresence>
         {Array.from({ length: Math.min(loading, 6) }, (_, k) => (
           <li key={`s${k}`} className="flex items-center gap-3 px-3 py-2.5">
             <Skeleton className="h-4 w-5" />
@@ -132,5 +109,64 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
         )}
       </AnimatePresence>
     </Modal>
+  );
+}
+
+function ReceiptLine({ item, qty, rank, spent, currency }: { item: Item; qty: number; rank: number; spent: number; currency: Currency }) {
+  const { sell, state } = useGame();
+  const step = Math.min(state.step, qty);
+  const hold = useHold((mult) => sell(item, step * mult));
+  const total = item.p * qty;
+  const share = spent > 0 ? (total / spent) * 100 : 0;
+  return (
+    <m.li
+      layout="position"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: 24 }}
+      transition={{ delay: Math.min(rank - 1, 12) * 0.025 }}
+      className="group rounded-2xl px-2.5 py-2.5 transition-colors hover:bg-zinc-100/80 dark:hover:bg-white/5"
+    >
+      <div className="flex items-start gap-3">
+        <div className="relative">
+          <CategoryIcon name={item.category} />
+          <span aria-hidden className="absolute -left-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-white px-1 text-[9px] font-bold text-zinc-500 shadow ring-1 ring-black/5 dark:bg-zinc-800">
+            {rank}
+          </span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-medium leading-snug">{item.n}</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
+            <span className="font-semibold tabular-nums text-zinc-700 dark:text-zinc-300">{`×${qty.toLocaleString()}`}</span>
+            <span aria-hidden>·</span>
+            <span className="truncate">{item.category}</span>
+          </p>
+        </div>
+        <Money usd={total} currency={currency} className="shrink-0 text-sm font-bold" />
+      </div>
+      <div className="ml-12 mt-2 flex items-center gap-2">
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10" aria-hidden>
+          <div className="h-full rounded-full bg-emerald-500/70" style={{ width: `${Math.max(share, 1)}%` }} />
+        </div>
+        <button
+          type="button"
+          {...hold}
+          aria-label={`Sell ${step} ${item.n}. Hold to sell faster.`}
+          className="h-7 touch-manipulation select-none rounded-full bg-zinc-100 px-3 text-xs font-semibold text-zinc-700 transition-[background-color,transform] hover:bg-zinc-200 active:scale-95 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
+        >
+          {step > 1 ? `Sell ×${step}` : "Sell"}
+        </button>
+        {qty > 1 && (
+          <button
+            type="button"
+            onClick={() => sell(item, qty)}
+            aria-label={`Sell all ${qty.toLocaleString()} ${item.n}`}
+            className="h-7 rounded-full px-3 text-xs font-semibold text-rose-600 ring-1 ring-rose-200 transition-colors hover:bg-rose-50 dark:text-rose-300 dark:ring-rose-500/30 dark:hover:bg-rose-500/10"
+          >
+            Sell all
+          </button>
+        )}
+      </div>
+    </m.li>
   );
 }
