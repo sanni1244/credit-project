@@ -38,8 +38,10 @@ export function Modal({
     const el = panel.current;
     const first = el?.querySelector<HTMLElement>("[data-autofocus]") ?? el?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? el)?.focus({ preventScroll: true });
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // Lock the page behind the dialog so only the dialog scrolls (one scrollbar, no layout jump).
+    const root = document.documentElement;
+    const prev = root.dataset.locked;
+    root.dataset.locked = "1";
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -67,7 +69,8 @@ export function Modal({
     el?.addEventListener("keydown", onKey);
     return () => {
       el?.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
+      if (prev) root.dataset.locked = prev;
+      else delete root.dataset.locked;
       if (before && document.contains(before)) before.focus({ preventScroll: true });
     };
   }, []);
@@ -89,13 +92,13 @@ export function Modal({
         aria-describedby={describedBy}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        initial={side === "right" ? { x: "100%" } : { opacity: 0, scale: 0.94, y: 12 }}
+        initial={side === "right" ? { x: "105%" } : { opacity: 0, scale: 0.94, y: 12 }}
         animate={side === "right" ? { x: 0 } : { opacity: 1, scale: 1, y: 0 }}
-        exit={side === "right" ? { x: "100%" } : { opacity: 0, scale: 0.96, y: 8 }}
+        exit={side === "right" ? { x: "105%" } : { opacity: 0, scale: 0.96, y: 8 }}
         transition={spring}
         className={
           side === "right"
-            ? "flex h-full w-full max-w-sm flex-col bg-white shadow-2xl outline-none dark:bg-zinc-900"
+            ? "m-2 flex h-[calc(100%-1rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl outline-none ring-1 ring-black/5 sm:m-3 sm:h-[calc(100%-1.5rem)] dark:bg-zinc-900 dark:ring-white/10"
             : "w-full max-w-sm rounded-2xl bg-white/95 p-6 shadow-2xl outline-none ring-1 ring-black/5 backdrop-blur dark:bg-zinc-900/95 dark:ring-white/10"
         }
       >

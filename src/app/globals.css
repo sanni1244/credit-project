@@ -78,10 +78,27 @@ html {
   color: inherit;
 }
 
-/* Scrollbars */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+/* Scrollbars. Chrome ignores the ::-webkit styles when scrollbar-color is set, so the
+   standard properties are only for browsers without ::-webkit-scrollbar (Firefox). */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+  }
+}
+html {
+  scrollbar-gutter: stable;
+}
+html[data-locked="1"] {
+  overflow: hidden;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.receipt-scroll {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 16px), transparent 100%);
 }
 ::-webkit-scrollbar {
   width: 10px;
