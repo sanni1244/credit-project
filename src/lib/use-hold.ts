@@ -42,7 +42,11 @@ export function useHold(fire: (multiplier: number) => number) {
   return {
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       if (e.button !== 0) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* some browsers refuse capture; holding still works */
+      }
       stop();
       ticks.current = 0;
       if (fireRef.current(1) > 0) schedule(FIRST_DELAY);
