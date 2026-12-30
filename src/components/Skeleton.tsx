@@ -83,9 +83,9 @@ export function ShopSkeleton() {
 
 export function StatTilesSkeleton() {
   return (
-    <div role="status" aria-label="Loading visitor numbers" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div role="status" aria-label="Loading visitor numbers" className="grid grid-cols-2 gap-3 md:grid-cols-3">
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="space-y-3 rounded-xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
+        <div key={i} className="space-y-3 rounded-2xl bg-white p-4 shadow ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10">
           <Skeleton className="h-2.5 w-24" />
           <Skeleton className="h-8 w-16" />
         </div>

@@ -9,11 +9,17 @@ import { Checkbox } from "./ui/Checkbox";
 import { MIN_AGE } from "@/config/legal";
 import { toast } from "sonner";
 import { CloseButton, Modal } from "./Motion";
+import { Money } from "./Money";
+import { AnimatePresence, m } from "motion/react";
+import { Eye, EyeOff, Lock, LogOut, Mail, ShieldCheck, User } from "lucide-react";
+import { GAME } from "@/config/game";
 
 type Mode = "signup" | "login";
 
 export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode; onClose: () => void }) {
-  const { user, dbReady, signedIn, logout } = useGame();
+  const { user, dbReady, signedIn, logout, state, balance, spent } = useGame();
+  const [showPw, setShowPw] = useState(false);
+  const [pw, setPw] = useState("");
   const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [invalid, setInvalid] = useState<string | null>(null);
@@ -60,120 +66,241 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
     }
   }
 
-  const input = "field mt-1";
   const bad = (n: string) => (invalid === n ? true : undefined);
+  const strength = Math.min(4, [pw.length >= 8, pw.length >= 12, /[A-Z]/.test(pw) && /[a-z]/.test(pw), /\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)].filter(Boolean).length);
+  const strengthText = ["Too short", "Weak", "Okay", "Good", "Strong"][pw.length < 8 ? 0 : strength];
 
-  return (
-    <Modal onClose={onClose} labelledBy="auth-title">
-        <div className="-mr-2 -mt-2 flex justify-end">
+  const header = (title: string, sub: string) => (
+    <div className="relative overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-600 px-6 pb-6 pt-5 text-white">
+      <div aria-hidden className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-amber-300/25 blur-2xl" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.08)_1px,transparent_0)] [background-size:18px_18px]" />
+      <div className="relative flex items-start justify-between">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="" width={44} height={44} className="h-11 w-11 rounded-2xl shadow-lg ring-1 ring-white/20" />
+        <span className="[&>button]:text-white/80 [&>button:hover]:bg-white/15 [&>button:hover]:text-white">
           <CloseButton onClick={onClose} />
-        </div>
-        {user ? (
-          <div className="text-center">
-            <h2 id="auth-title" className="text-xl font-bold">
-              {user.name}
-            </h2>
-            <p className="mt-1 text-sm text-zinc-500">{user.email}</p>
-            <p className="mt-3 text-sm">Your purchases are saved to your account.</p>
-            {user.isAdmin && (
-              <Link href="/admin" className="mt-4 block rounded-lg border border-emerald-600 py-2 text-sm font-semibold text-emerald-700">
-                Visitor dashboard
-              </Link>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                await logout();
-                setBusy(false);
-                onClose();
-              }}
-              className="btn mt-3 w-full bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600"
-            >
-              {busy && <Spinner />}
-              {busy ? "Logging out…" : "Log out"}
-            </button>
+        </span>
+      </div>
+      <h2 id="auth-title" className="relative mt-4 text-2xl font-extrabold tracking-tight">
+        {title}
+      </h2>
+      <p className="relative mt-1 text-sm text-emerald-100/90">{sub}</p>
+    </div>
+  );
+
+  const field = (icon: React.ReactNode, el: React.ReactNode, label: string, hint?: React.ReactNode) => (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-300">{label}</span>
+      <span className="relative block">
+        <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 [&>svg]:h-4 [&>svg]:w-4">
+          {icon}
+        </span>
+        {el}
+      </span>
+      {hint}
+    </label>
+  );
+  const input = "field h-11 pl-10";
+
+  if (user) {
+    const items = Object.keys(state.owned).length;
+    return (
+      <Modal onClose={onClose} labelledBy="auth-title" bare>
+        {header(user.name, user.email)}
+        <div className="space-y-4 p-6">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-zinc-50 p-3 dark:bg-white/5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Money left</p>
+              <Money usd={balance} currency={state.currency} mode="words" className="mt-0.5 text-lg font-bold" />
+            </div>
+            <div className="rounded-2xl bg-zinc-50 p-3 dark:bg-white/5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Spent</p>
+              <p className="mt-0.5 text-lg font-bold">
+                {`${((spent / GAME.fortuneUsd) * 100).toFixed(1)}%`}
+                <span className="ml-1 text-xs font-medium text-zinc-500">{`· ${items.toLocaleString()} items`}</span>
+              </p>
+            </div>
           </div>
-        ) : !dbReady ? (
-          <p id="auth-title" className="text-center text-sm">
-            Accounts aren&apos;t available right now. Your game is saved on this device.
+          <p className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100">
+            <ShieldCheck aria-hidden className="h-4 w-4 shrink-0" />
+            Your purchases save to your account.
           </p>
-        ) : (
-          <form onSubmit={submit} noValidate>
-            <h2 id="auth-title" className="text-center text-xl font-bold">
-              {mode === "signup" ? "Sign up to keep spending" : "Log in"}
-            </h2>
-            {mode === "signup" && (
-              <label className="mt-4 block text-sm">
-                Name shown in the game
-                <input name="name" required aria-invalid={bad("name")} minLength={2} maxLength={24} autoComplete="nickname" className={input} />
-              </label>
+          {user.isAdmin && (
+            <Link
+              href="/admin"
+              className="btn w-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100"
+            >
+              Open the admin dashboard
+            </Link>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await logout();
+              setBusy(false);
+              toast.success("Logged out", { description: "You're playing as a guest now." });
+              onClose();
+            }}
+            className="btn w-full bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15"
+          >
+            {busy ? <Spinner /> : <LogOut aria-hidden className="h-4 w-4" />}
+            {busy ? "Logging out…" : "Log out"}
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (!dbReady) {
+    return (
+      <Modal onClose={onClose} labelledBy="auth-title" bare>
+        {header("Accounts are resting", "Your game is still saved on this device.")}
+        <div className="p-6">
+          <button type="button" onClick={onClose} className="btn w-full bg-emerald-600 text-white hover:bg-emerald-500">
+            Keep playing
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  const signup = mode === "signup";
+  return (
+    <Modal onClose={onClose} labelledBy="auth-title" bare>
+      {header(signup ? "Join Billion Dollar Man" : "Welcome back", signup ? "Save your spending and unlock everything." : "Log in to pick up where you left off.")}
+      <form onSubmit={submit} noValidate className="p-6">
+        <div role="tablist" aria-label="Account" className="relative mb-5 grid grid-cols-2 rounded-full bg-zinc-100 p-1 dark:bg-white/5">
+          {(["login", "signup"] as const).map((md) => (
+            <button
+              key={md}
+              type="button"
+              role="tab"
+              aria-selected={mode === md}
+              onClick={() => {
+                setMode(md);
+                setInvalid(null);
+              }}
+              className={`relative h-9 rounded-full text-sm font-semibold transition-colors ${mode === md ? "text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
+            >
+              {mode === md && <m.span layoutId="auth-tab" className="absolute inset-0 rounded-full bg-white shadow dark:bg-zinc-800" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+              <span className="relative">{md === "login" ? "Log in" : "Sign up"}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-3.5">
+          <AnimatePresence initial={false}>
+            {signup && (
+              <m.div key="name" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                {field(
+                  <User />,
+                  <input name="name" required aria-invalid={bad("name")} minLength={2} maxLength={24} autoComplete="nickname" placeholder="What should we call you?" className={input} />,
+                  "Name shown in the game",
+                )}
+              </m.div>
             )}
-            <label className="mt-3 block text-sm">
-              Email
-              <input name="email" type="email" inputMode="email" required aria-invalid={bad("email")} maxLength={254} autoComplete="email" className={input} />
-            </label>
-            <label className="mt-3 block text-sm">
-              Password
+          </AnimatePresence>
+          {field(
+            <Mail />,
+            <input name="email" type="email" inputMode="email" required aria-invalid={bad("email")} maxLength={254} autoComplete="email" placeholder="you@example.com" className={input} />,
+            "Email",
+          )}
+          {field(
+            <Lock />,
+            <>
               <input
                 name="password"
-                type="password"
+                type={showPw ? "text" : "password"}
                 required
+                value={pw}
+                onChange={(e) => setPw(e.target.value)}
                 aria-invalid={bad("password")}
-                aria-describedby={mode === "signup" ? "pw-hint" : undefined}
-                minLength={mode === "signup" ? 8 : 1}
+                aria-describedby={signup ? "pw-hint" : undefined}
+                minLength={signup ? 8 : 1}
                 maxLength={128}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                className={input}
+                autoComplete={signup ? "new-password" : "current-password"}
+                placeholder={signup ? "At least 8 characters" : "Your password"}
+                className={`${input} pr-11`}
               />
-              {mode === "signup" && (
-                <span id="pw-hint" className="mt-1 block text-xs text-zinc-500">
-                  At least 8 characters.
+              <button
+                type="button"
+                onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? "Hide password" : "Show password"}
+                aria-pressed={showPw}
+                className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-zinc-400 hover:bg-black/5 hover:text-zinc-700 dark:hover:bg-white/10 dark:hover:text-zinc-200"
+              >
+                {showPw ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+              </button>
+            </>,
+            "Password",
+            signup && (
+              <span id="pw-hint" className="mt-2 flex items-center gap-2" aria-live="polite">
+                <span aria-hidden className="grid flex-1 grid-cols-4 gap-1">
+                  {[1, 2, 3, 4].map((n) => (
+                    <span
+                      key={n}
+                      className={`h-1 rounded-full transition-colors ${
+                        pw.length >= 8 && strength >= n ? (strength >= 3 ? "bg-emerald-500" : "bg-amber-400") : "bg-zinc-200 dark:bg-white/10"
+                      }`}
+                    />
+                  ))}
                 </span>
-              )}
-            </label>
-            {mode === "signup" && (
-              <div className="mt-4 space-y-2.5 rounded-xl bg-zinc-50 p-3 dark:bg-white/5">
+                <span className="w-16 text-right text-[11px] font-medium text-zinc-500">{pw ? strengthText : "8+ characters"}</span>
+              </span>
+            ),
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {signup && (
+            <m.div key="boxes" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+              <div className="mt-4 space-y-2.5 rounded-2xl bg-zinc-50 p-3.5 dark:bg-white/5">
                 <Checkbox name="over18" required aria-invalid={bad("over18")} className="items-start">
                   {`I'm ${MIN_AGE} or older`}
                 </Checkbox>
                 <Checkbox name="acceptTerms" required aria-invalid={bad("acceptTerms")} className="items-start">
                   <span>
                     I agree to the{" "}
-                    <Link href="/terms" target="_blank" className="font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">
+                    <Link href="/terms" target="_blank" className="font-semibold text-emerald-700 underline underline-offset-2 dark:text-emerald-400">
                       Terms
                     </Link>{" "}
                     and{" "}
-                    <Link href="/privacy" target="_blank" className="font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">
+                    <Link href="/privacy" target="_blank" className="font-semibold text-emerald-700 underline underline-offset-2 dark:text-emerald-400">
                       Privacy notice
                     </Link>
                     <span className="sr-only"> (opens in a new tab)</span>
                   </span>
                 </Checkbox>
               </div>
-            )}
-            <button
-              type="submit"
-              disabled={busy}
-              aria-busy={busy}
-              className="btn mt-5 w-full bg-emerald-600 text-white hover:bg-emerald-500"
-            >
-              {busy && <Spinner />}
-              {busy ? (mode === "signup" ? "Creating account…" : "Logging in…") : mode === "signup" ? "Create account" : "Log in"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode(mode === "signup" ? "login" : "signup");
-                setInvalid(null);
-              }}
-              className="mt-3 w-full rounded-lg py-1 text-sm text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
-            >
-              {mode === "signup" ? "I already have an account" : "I need an account"}
-            </button>
-          </form>
-        )}
+            </m.div>
+          )}
+        </AnimatePresence>
+
+        <button
+          type="submit"
+          disabled={busy}
+          aria-busy={busy}
+          className="btn mt-5 h-11 w-full bg-gradient-to-b from-emerald-500 to-emerald-700 text-white shadow-[0_10px_20px_-10px_rgb(4_120_87/0.9)] hover:brightness-110"
+        >
+          {busy && <Spinner />}
+          {busy ? (signup ? "Creating your account…" : "Logging in…") : signup ? "Create account" : "Log in"}
+        </button>
+        <p className="mt-4 text-center text-xs text-zinc-500">
+          {signup ? "Already playing? " : "New here? "}
+          <button
+            type="button"
+            onClick={() => {
+              setMode(signup ? "login" : "signup");
+              setInvalid(null);
+            }}
+            className="font-semibold text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+          >
+            {signup ? "Log in" : "Create an account"}
+          </button>
+        </p>
+      </form>
     </Modal>
   );
 }

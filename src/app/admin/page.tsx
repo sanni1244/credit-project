@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function AdminPage() {
   return (
-    <main id="main" tabIndex={-1} className="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-900 outline-none dark:bg-zinc-950 dark:text-zinc-100">
+    <main id="main" tabIndex={-1} className="min-h-screen bg-zinc-50 text-zinc-900 outline-none dark:bg-zinc-950 dark:text-zinc-100">
       <Providers>
         <AdminDashboard />
       </Providers>

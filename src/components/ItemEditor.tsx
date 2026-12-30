@@ -46,11 +46,18 @@ export function ItemEditor() {
   }, [q]);
 
   return (
-    <section className="mt-10">
-      <h2 className="text-xl font-bold">Items</h2>
-      <p className="text-sm text-zinc-500">
-        {total !== null ? `${total.toLocaleString()} items in the database. ` : ""}Changes show in the game within about a minute.
-      </p>
+    <section className="mt-6 rounded-3xl bg-white p-4 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.35)] ring-1 ring-black/5 sm:p-6 dark:bg-zinc-900 dark:ring-white/10">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold">Items</h2>
+          <p className="text-sm text-zinc-500">Changes show in the game within about a minute.</p>
+        </div>
+        {total !== null && (
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-300">
+            {`${total.toLocaleString()} in the database`}
+          </span>
+        )}
+      </div>
       <label htmlFor="admin-search" className="sr-only">
         Search items
       </label>
@@ -62,9 +69,16 @@ export function ItemEditor() {
         maxLength={60}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search by name or category"
-        className="field mt-3"
+        className="field mt-4 h-11"
       />
-      <div className="mt-3 divide-y divide-black/5 rounded-xl border border-black/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900">
+      <div className="mt-3 hidden grid-cols-[2fr_1.2fr_1fr_0.7fr_auto] gap-2 px-3 text-[11px] font-semibold uppercase tracking-wide text-zinc-400 sm:grid" aria-hidden>
+        <span>Name</span>
+        <span>Category</span>
+        <span>Price ($)</span>
+        <span>Daily limit</span>
+        <span className="w-64">Options</span>
+      </div>
+      <div className="mt-1 divide-y divide-black/5 overflow-hidden rounded-2xl ring-1 ring-black/5 dark:divide-white/5 dark:ring-white/10">
         {!items &&
           !error &&
           Array.from({ length: 6 }, (_, i) => (
@@ -118,7 +132,7 @@ function ItemRow({ item }: { item: AdminItem }) {
   }
 
   return (
-    <div className={`grid grid-cols-2 items-center gap-2 p-3 sm:grid-cols-[2fr_1.2fr_1fr_0.7fr_auto] ${draft.h ? "opacity-60" : ""}`}>
+    <div className={`grid grid-cols-2 items-center gap-2 bg-white p-3 transition-colors hover:bg-zinc-50 sm:grid-cols-[2fr_1.2fr_1fr_0.7fr_auto] dark:bg-zinc-900 dark:hover:bg-white/5 ${draft.h ? "opacity-60" : ""}`}>
       <input aria-label={`Name for ${item.n}`} className={input} value={draft.n} maxLength={120} onChange={(e) => setDraft({ ...draft, n: e.target.value })} />
       <input aria-label={`Category for ${item.n}`} className={input} value={draft.category} maxLength={60} onChange={(e) => setDraft({ ...draft, category: e.target.value })} />
       <input aria-label={`Price in dollars for ${item.n}`} inputMode="decimal" aria-invalid={priceBad || undefined} className={input} value={draft.p} onChange={(e) => setDraft({ ...draft, p: e.target.value })} />
@@ -193,7 +207,7 @@ function NewItem() {
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-labelledby="new-item-title" className="mt-6 space-y-2 rounded-xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
+    <form onSubmit={submit} noValidate aria-labelledby="new-item-title" className="mt-6 space-y-3 rounded-2xl bg-zinc-50 p-4 ring-1 ring-black/5 dark:bg-white/5 dark:ring-white/10">
       <h3 id="new-item-title" className="font-semibold">Add an item</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         <input name="n" aria-label="Name" maxLength={120} placeholder="Name" className={input} />

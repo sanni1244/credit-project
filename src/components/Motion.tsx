@@ -19,6 +19,7 @@ export function Modal({
   describedBy,
   role = "dialog",
   side = "center",
+  bare = false,
 }: {
   onClose: () => void;
   children: ReactNode;
@@ -26,6 +27,8 @@ export function Modal({
   describedBy?: string;
   role?: "dialog" | "alertdialog";
   side?: "center" | "right";
+  /** No padding, so a header band can run edge to edge. */
+  bare?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -99,7 +102,9 @@ export function Modal({
         className={
           side === "right"
             ? "m-2 flex h-[calc(100%-1rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl outline-none ring-1 ring-black/5 sm:m-3 sm:h-[calc(100%-1.5rem)] dark:bg-zinc-900 dark:ring-white/10"
-            : "w-full max-w-sm rounded-2xl bg-white/95 p-6 shadow-2xl outline-none ring-1 ring-black/5 backdrop-blur dark:bg-zinc-900/95 dark:ring-white/10"
+            : `w-full max-w-sm rounded-3xl bg-white/95 shadow-2xl outline-none ring-1 ring-black/5 backdrop-blur dark:bg-zinc-900/95 dark:ring-white/10 ${
+                bare ? "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain" : "p-6"
+              }`
         }
       >
         {children}
