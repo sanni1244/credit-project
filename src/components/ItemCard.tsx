@@ -81,7 +81,7 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
 
       <div className="mt-2 flex min-w-0 items-center gap-1.5">
         <p className="min-w-0 truncate text-[11px] font-medium uppercase tracking-wide text-zinc-400">{item.category}</p>
-        {item.e ? <Tag tone="earn" label="Earns" title="Earns 1% of its price every 5 minutes while earning is on" /> : null}
+        {item.e ? <Tag tone="earn" label="Earns" title="Earns 1% of its price every 5 minutes while earning is on, and sells back for 90%" /> : null}
         {item.g ? <Tag tone="good" label="Saint" title="Adds to your Saint level" /> : null}
         {item.b ? <Tag tone="bad" label="Villain" title="Adds to your Villain level" /> : null}
       </div>

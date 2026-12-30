@@ -16,7 +16,7 @@ import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
 import { api, type CompanyRequest, type PublicPlayer, type PublicUser } from "./api";
 import { conductOf, levelOf, type Company, type Points } from "./conduct";
-import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, type BlockReason, type RuleState } from "./rules";
+import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
 
 export type { BlockReason };
 
@@ -90,7 +90,7 @@ function reducer(s: State, a: Action): State {
       const owned = { ...s.owned };
       if (have - qty > 0) owned[key] = have - qty;
       else delete owned[key];
-      return { ...s, balanceCents: s.balanceCents + priceCents(a.item) * qty, owned };
+      return { ...s, balanceCents: s.balanceCents + sellCents(a.item) * qty, owned };
     }
   }
 }

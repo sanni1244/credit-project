@@ -83,7 +83,8 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Earning:</strong> with an account, some items pay you while you own them and earning is switched on. Earnings
-            are worked out by our server and stop building up after {`${GAME.earning.maxOfflineHours}`} hours away.
+            are worked out by our server and stop building up after {`${GAME.earning.maxOfflineHours}`} hours away. Items that
+            earn sell back for {`${Math.round(GAME.earning.sellBackShare * 100)}%`} of their price.
           </li>
           <li>
             <strong>Your own company:</strong> with an account, you can start one company at a time, choose its staff, pay and

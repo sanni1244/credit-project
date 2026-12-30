@@ -25,6 +25,8 @@ export const GAME = {
   earning: {
     pctPer5Min: 1,
     maxOfflineHours: 12,
+    // Items that earn sell back for this share of their price, so buy-earn-sell isn't free.
+    sellBackShare: 0.9,
   },
 
   // Saint vs Villain: good and bad points come from items (per $1,000 spent) and from your company.

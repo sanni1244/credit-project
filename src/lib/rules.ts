@@ -28,6 +28,9 @@ export type RuleState = {
 
 export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
 export const priceCents = (item: Pick<RuleItem, "p">) => Math.round(item.p * 100);
+/** What selling one returns: full price, or less for items that earn. */
+export const sellCents = (item: Pick<RuleItem, "p" | "e">) =>
+  item.e ? Math.floor(priceCents(item) * GAME.earning.sellBackShare) : priceCents(item);
 export const fortuneCents = Math.round(GAME.fortuneUsd * 100);
 export const gateCents = Math.round(GAME.signupGateUsd * 100);
 

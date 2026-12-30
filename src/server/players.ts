@@ -1,7 +1,7 @@
 import "server-only";
 import { ObjectId, type Db } from "mongodb";
 import { GAME } from "@/config/game";
-import { buyLimit, dayKey, fortuneCents, gateCents, ownedGroupsOf, priceCents, type BlockReason } from "@/lib/rules";
+import { buyLimit, dayKey, fortuneCents, gateCents, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
 import { COMPANY_TYPES, OWN_SALARY, WAGES, conductOf, incomePerHourCents, levelOf, monthOf, type Company, type Points } from "@/lib/conduct";
 import { getItems } from "./catalogue";
 import { HttpError } from "./http";
@@ -151,7 +151,7 @@ export async function trade(
       }
     } else {
       qty = Math.min(have, want);
-      balanceCents += cost * qty;
+      balanceCents += sellCents(item) * qty;
       if (have - qty > 0) owned[key] = have - qty;
       else delete owned[key];
     }
