@@ -18,7 +18,8 @@ export type PublicPlayer = {
 export type CompanyRequest =
   | ({ action: "create"; size: CompanySize; name: string; type: CompanyType; staff: number } & Policies)
   | ({ action: "update"; size: CompanySize; staff?: number } & Partial<Policies>)
-  | { action: "run"; size: CompanySize; months: number }
+  | { action: "pause"; size: CompanySize }
+  | { action: "resume"; size: CompanySize }
   | { action: "close"; size: CompanySize };
 export type VisitorStats = {
   now: number;

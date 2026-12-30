@@ -32,7 +32,8 @@ const Body = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("update"), size, staff: staff.optional(), ...policies }).strict(),
-  z.object({ action: z.literal("run"), size, months: z.number().int().min(1).max(GAME.company.maxMonthsPerRun) }).strict(),
+  z.object({ action: z.literal("pause"), size }).strict(),
+  z.object({ action: z.literal("resume"), size }).strict(),
   z.object({ action: z.literal("close"), size }).strict(),
 ]);
 

@@ -131,11 +131,9 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
   const create = () =>
     act(() => runCompany({ action: "create", size, name: name.trim(), type, staff, ...policies }), `${name.trim()} is open for business`);
   const save = () => act(() => runCompany({ action: "update", size, staff, ...policies }), "Changes saved");
-  const run = (months: number) =>
-    act(async () => {
-      if (changed) await runCompany({ action: "update", size, staff, ...policies });
-      return runCompany({ action: "run", size, months });
-    }, months === 1 ? "Ran your company for a month" : `Ran your company for ${months} months`);
+  const setRunning = (on: boolean) =>
+    act(() => runCompany({ action: on ? "resume" : "pause", size }), on ? "Your company is running again" : "Your company is paused");
+  const live = company ? monthOf(company) : null;
 
   const nameOk = /^[\p{L}\p{N} .,&'!-]{2,40}$/u.test(name.trim());
 
@@ -151,7 +149,7 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
             <p className="mt-1 text-xs text-emerald-100/90">
               {company
                 ? `${COMPANY_TYPES[company.type].label} · open for ${company.months} months`
-                : `Up to ${spec.maxStaff.toLocaleString()} staff, paid from your fortune every month you run it.`}
+                : `Up to ${spec.maxStaff.toLocaleString()} staff. It runs by itself, one month every real minute, paid from your fortune.`}
             </p>
           </div>
           <CloseButton onClick={onClose} />
@@ -196,7 +194,7 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
 
         <div className="rounded-xl ring-1 ring-black/[0.07] dark:ring-white/10">
           <div className="flex items-center justify-between border-b border-black/[0.06] px-3 py-2 dark:border-white/10">
-            <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Each month</p>
+            <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Each month (one real minute)</p>
             <p className="text-[11px] font-semibold text-zinc-500">{`Staff mood: ${plan.moodLabel}`}</p>
           </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-3 py-2.5 text-xs">
@@ -227,12 +225,35 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
       <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-black/[0.06] bg-white/95 px-5 py-4 backdrop-blur dark:border-white/10 dark:bg-zinc-900/95">
         {company ? (
           <>
-            <button type="button" disabled={busy} onClick={() => run(1)} className="btn flex-1 bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50">
-              Run 1 month
-            </button>
-            <button type="button" disabled={busy} onClick={() => run(GAME.company.maxMonthsPerRun)} className="btn flex-1 bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50">
-              {`Run ${GAME.company.maxMonthsPerRun} months`}
-            </button>
+            <div className="flex w-full items-center justify-between gap-3">
+              <p className="min-w-0 text-xs text-zinc-600 dark:text-zinc-300">
+                {company.paused ? (
+                  <span>{company.outOfMoney ? "Paused: you ran out of money to pay everyone." : "Paused. Nothing is paid while it's paused."}</span>
+                ) : live && live.netCents >= 0 ? (
+                  <span className="inline-flex flex-wrap items-baseline gap-1">
+                    <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
+                    <span>Running. Costs you</span>
+                    <Money usd={live.netCents / 100} currency={cur} className="font-semibold" />
+                    <span>a minute</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex flex-wrap items-baseline gap-1">
+                    <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
+                    <span>Running. Makes you</span>
+                    <Money usd={-(live?.netCents ?? 0) / 100} currency={cur} className="font-semibold" />
+                    <span>a minute</span>
+                  </span>
+                )}
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setRunning(Boolean(company.paused))}
+                className="btn shrink-0 bg-zinc-100 px-4 text-zinc-900 hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-100"
+              >
+                {company.paused ? "Resume" : "Pause"}
+              </button>
+            </div>
             <AnimatePresence initial={false}>
               {changed && (
                 <m.button

@@ -121,7 +121,7 @@ export function EmpirePanel({ onCompany, onSignUp }: { onCompany: (size: Company
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">{c ? c.name : spec.label}</p>
                       <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {c ? `${COMPANY_TYPES[c.type].label} · ${c.staff.toLocaleString()} staff` : <StartCost usd={spec.setupUsd} />}
+                        {c ? `${COMPANY_TYPES[c.type].label} · ${c.staff.toLocaleString()} staff · ${c.paused ? "paused" : "running"}` : <StartCost usd={spec.setupUsd} />}
                       </p>
                     </div>
                     <button

@@ -82,6 +82,47 @@ function settleIncome(p: PlayerDoc, now = new Date()): PlayerDoc {
   return { ...p, balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents + paid), earnSince: now };
 }
 
+const MONTH_MS = GAME.company.secondsPerMonth * 1000;
+
+/** Runs every open company for the months that passed in real time, paid from (or into) the balance. */
+function settleCompanies(p: PlayerDoc, now = Date.now()): PlayerDoc {
+  const companies = companiesOf(p);
+  let balanceCents = p.balanceCents;
+  const maxMonths = Math.floor((GAME.company.maxAwayHours * 3_600_000) / MONTH_MS);
+  for (const size of ["small", "mega"] as const) {
+    const c = companies[size];
+    if (!c || c.paused) continue;
+    const since = c.since ?? now;
+    const elapsed = Math.floor((now - since) / MONTH_MS);
+    if (elapsed <= 0) {
+      if (c.since === undefined) companies[size] = { ...c, since };
+      continue;
+    }
+    const m = monthOf(c);
+    let months = Math.min(elapsed, maxMonths);
+    let outOfMoney = false;
+    if (m.netCents > 0) {
+      const affordable = Math.floor(balanceCents / m.netCents);
+      if (affordable < months) {
+        months = affordable;
+        outOfMoney = true;
+      }
+    }
+    const net = m.netCents * months;
+    balanceCents = Math.min(MAX_BALANCE_CENTS, balanceCents - net);
+    companies[size] = {
+      ...c,
+      months: c.months + months,
+      spentCents: c.spentCents + net,
+      good: c.good + m.good * months,
+      bad: c.bad + m.bad * months,
+      since: outOfMoney || elapsed > maxMonths ? now : since + months * MONTH_MS,
+      ...(outOfMoney ? { paused: true, outOfMoney: true } : {}),
+    };
+  }
+  return { ...p, balanceCents, companies, company: null };
+}
+
 export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
   const col = db.collection<PlayerDoc>("players");
   const found = await col.findOne({ _id: userId });
@@ -105,7 +146,7 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
   const col = db.collection<PlayerDoc>("players");
   for (let attempt = 0; attempt < 5; attempt++) {
     const p0 = await loadPlayer(db, userId);
-    const p = settleIncome(p0);
+    const p = settleCompanies(settleIncome(p0));
     const { next, result } = await change(p);
     const owned = next.owned ?? p.owned;
     const items = await getItems(Object.keys(owned).map(Number));
@@ -217,7 +258,8 @@ export function collectIncome(db: Db, userId: ObjectId) {
 export type CompanyAction =
   | ({ action: "create"; size: CompanySize; name: string; type: CompanyType; staff: number } & Partial<Policies>)
   | ({ action: "update"; size: CompanySize; staff?: number } & Partial<Policies>)
-  | { action: "run"; size: CompanySize; months: number }
+  | { action: "pause"; size: CompanySize }
+  | { action: "resume"; size: CompanySize }
   | { action: "close"; size: CompanySize };
 
 export function companyAction(db: Db, userId: ObjectId, a: CompanyAction) {
@@ -236,7 +278,7 @@ export function companyAction(db: Db, userId: ObjectId, a: CompanyAction) {
       if (p.balanceCents < setup) throw new HttpError(400, "funds", "Not enough money to start this company.");
       const { action: _a, ...rest } = a;
       void _a;
-      const company: Company = withPolicies({ ...rest, staff: staffOk(a.staff), months: 0, spentCents: setup, good: 0, bad: 0 });
+      const company: Company = withPolicies({ ...rest, staff: staffOk(a.staff), months: 0, spentCents: setup, good: 0, bad: 0, since: Date.now() });
       return { next: { companies: put(company), balanceCents: p.balanceCents - setup }, result: { spentCents: setup } };
     }
     if (!c) throw new HttpError(404, "no_company", "Start this company first.");
@@ -248,21 +290,11 @@ export function companyAction(db: Db, userId: ObjectId, a: CompanyAction) {
       const company = withPolicies({ ...c, ...defined, staff: staffOk(a.staff ?? c.staff) });
       return { next: { companies: put(company) }, result: null };
     }
-    if (a.action === "run") {
-      const m = monthOf(c);
-      const net = m.netCents * a.months;
-      if (net > 0 && p.balanceCents < net) throw new HttpError(400, "funds", "Not enough money to pay everyone for that long.");
-      const company = {
-        ...c,
-        months: c.months + a.months,
-        spentCents: c.spentCents + net,
-        good: c.good + m.good * a.months,
-        bad: c.bad + m.bad * a.months,
-      };
-      return {
-        next: { companies: put(company), balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents - net) },
-        result: { netCents: net },
-      };
+    if (a.action === "pause" || a.action === "resume") {
+      const running = a.action === "resume";
+      if (running && monthOf(c).netCents > p.balanceCents) throw new HttpError(400, "funds", "Not enough money to pay everyone for a month.");
+      const company: Company = { ...c, paused: !running, outOfMoney: false, since: Date.now() };
+      return { next: { companies: put(company) }, result: null };
     }
     const past = p.pastPoints ?? { good: 0, bad: 0 };
     return { next: { companies: put(null), pastPoints: { good: past.good + c.good, bad: past.bad + c.bad } }, result: null };

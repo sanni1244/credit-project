@@ -42,7 +42,10 @@ export const GAME = {
 
   // Your own companies: one small and one mega at a time, each paid for from your fortune.
   company: {
-    maxMonthsPerRun: 12,
+    // Open companies run by themselves: one game month every this many real seconds,
+    // and no more than this many hours of running while you're away.
+    secondsPerMonth: 60,
+    maxAwayHours: 12,
     overheadPerStaffUsd: 1_500, // office, tools and the rest, per person per month
     sizes: {
       // Mega companies pay a little more, cost more to run and sell more per person.

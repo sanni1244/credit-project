@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { GAME } from "@/config/game";
 import type { Item, RuleItem } from "./catalogue-types";
 import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
@@ -317,14 +318,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const claimDaily = useCallback(async () => (await serverChange(() => api.daily())).result, [serverChange]);
 
-  // While earning is on, pay income in every minute so the balance keeps climbing.
+  // While earning is on or a company is open, bring the balance up to date every minute.
+  const companyRunning = Object.values(state.companies).some((c) => c && !c.paused);
+  const earning = state.earnOn && state.incomePerHourCents > 0;
   useEffect(() => {
-    if (!user || !state.earnOn || state.incomePerHourCents <= 0) return;
+    if (!user || (!earning && !companyRunning)) return;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") serverChange(() => api.earn()).catch(() => undefined);
-    }, 60_000);
+    }, GAME.company.secondsPerMonth * 1000);
     return () => clearInterval(id);
-  }, [user, state.earnOn, state.incomePerHourCents, serverChange]);
+  }, [user, earning, companyRunning, serverChange]);
 
   const buy = useCallback(
     (item: Item, want: number) => {

@@ -130,6 +130,11 @@ export type Company = Policies & {
   spentCents: number;
   good: number;
   bad: number;
+  /** When it last ran (ms since 1970). Months run in real time from here. */
+  since?: number;
+  paused?: boolean;
+  /** Set when it stopped by itself because your money ran out. */
+  outOfMoney?: boolean;
 };
 
 /** Fills in any policy an older save didn't have. */
