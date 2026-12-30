@@ -15,7 +15,7 @@ import type { Item, RuleItem } from "./catalogue-types";
 import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
 import { api, type CompanyRequest, type PublicPlayer, type PublicUser } from "./api";
-import { conductOf, levelOf, type Company, type Points } from "./conduct";
+import { conductOf, levelOf, type Points } from "./conduct";
 import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
 
 export type { BlockReason };
@@ -23,8 +23,9 @@ export type { BlockReason };
 type Extra = {
   earnOn: boolean;
   incomePerHourCents: number;
-  company: Company | null;
+  companies: PublicPlayer["companies"];
   extraPoints: Points;
+  daily: PublicPlayer["daily"] | null;
 };
 
 type State = RuleState &
@@ -53,8 +54,9 @@ const freshGame = (): RuleState & Extra => ({
   adultAllowed: false,
   earnOn: false,
   incomePerHourCents: 0,
-  company: null,
+  companies: { small: null, mega: null },
   extraPoints: { good: 0, bad: 0 },
+  daily: null,
 });
 
 const initial = (): State => ({ ...freshGame(), currency: "USD", step: 1 });
@@ -103,12 +105,16 @@ const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState & Extr
   adultAllowed: user.adultOk,
   earnOn: p.earnOn ?? false,
   incomePerHourCents: p.incomePerHourCents ?? 0,
-  company: p.company ?? null,
+  companies: p.companies ?? { small: null, mega: null },
   extraPoints: p.extraPoints ?? { good: 0, bad: 0 },
+  daily: p.daily ?? null,
 });
 
 /** Rule state with the Villain level filled in from what the player owns and their company. */
-const withConduct = (s: State) => ({ ...s, notoriety: levelOf(conductOf(s.owned, itemStore.map(), s.extraPoints).bad) });
+const withConduct = (s: State) => {
+  const pts = conductOf(s.owned, itemStore.map(), s.extraPoints);
+  return { ...s, notoriety: levelOf(pts.bad), saint: levelOf(pts.good) };
+};
 
 type Pending = { buy: number; sell: number };
 
@@ -124,7 +130,8 @@ type GameApi = {
   ownedGroups: Set<string>;
   conduct: Points & { saint: number; villain: number };
   setEarning: (on: boolean) => Promise<void>;
-  runCompany: (req: CompanyRequest) => Promise<{ netCents?: number; good?: number; bad?: number } | null>;
+  runCompany: (req: CompanyRequest) => Promise<{ netCents?: number } | null>;
+  claimDaily: () => Promise<{ rewardCents: number; streak: number }>;
   limitFor: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   buy: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   sell: (item: Item, want: number) => number;
@@ -269,8 +276,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [state.owned, state.extraPoints, storeVersion]);
 
   const limitFor = useCallback(
-    (item: Item, want: number) => buyLimit({ ...state, notoriety: conduct.villain }, item, want, ownedGroups),
-    [state, ownedGroups, conduct.villain],
+    (item: Item, want: number) => buyLimit({ ...state, notoriety: conduct.villain, saint: conduct.saint }, item, want, ownedGroups),
+    [state, ownedGroups, conduct.villain, conduct.saint],
   );
 
   /** Runs a server change that returns the player, in step with any trades still on their way. */
@@ -307,6 +314,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     async (req: CompanyRequest) => (await serverChange(() => api.company(req))).result,
     [serverChange],
   );
+
+  const claimDaily = useCallback(async () => (await serverChange(() => api.daily())).result, [serverChange]);
 
   // While earning is on, pay income in every minute so the balance keeps climbing.
   useEffect(() => {
@@ -405,6 +414,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       conduct,
       setEarning,
       runCompany,
+      claimDaily,
       limitFor,
       buy,
       sell,
@@ -413,7 +423,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       logout,
       dispatch,
     }),
-    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, limitFor, buy, sell, reset, signedIn, logout],
+    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, limitFor, buy, sell, reset, signedIn, logout],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

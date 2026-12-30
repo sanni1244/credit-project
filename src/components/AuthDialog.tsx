@@ -13,11 +13,12 @@ import { Money } from "./Money";
 import { AnimatePresence, m } from "motion/react";
 import { Eye, EyeOff, Lock, LogOut, Mail, ShieldCheck, User } from "lucide-react";
 import { GAME } from "@/config/game";
+import { SAINT_TITLES, VILLAIN_TITLES } from "@/lib/conduct";
 
 type Mode = "signup" | "login";
 
 export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode; onClose: () => void }) {
-  const { user, dbReady, signedIn, logout, state, balance, spent } = useGame();
+  const { user, dbReady, signedIn, logout, state, balance, spent, conduct } = useGame();
   const [showPw, setShowPw] = useState(false);
   const [pw, setPw] = useState("");
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -124,6 +125,7 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
               </p>
             </div>
           </div>
+          <ConductRecord saint={conduct.saint} villain={conduct.villain} />
           <p className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100">
             <ShieldCheck aria-hidden className="h-4 w-4 shrink-0" />
             Your purchases save to your account.
@@ -309,5 +311,28 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
         </p>
       </form>
     </Modal>
+  );
+}
+
+/** Saint and Villain standing, kept quiet: only here in the account window. */
+function ConductRecord({ saint, villain }: { saint: number; villain: number }) {
+  const max = GAME.conduct.maxLevel;
+  const row = (name: string, level: number, title: string, bar: string) => (
+    <div>
+      <div className="flex items-baseline justify-between text-xs">
+        <span className="font-semibold text-zinc-700 dark:text-zinc-200">{`${name}: ${title}`}</span>
+        <span className="tabular-nums text-zinc-500">{`${level}/${max}`}</span>
+      </div>
+      <div role="meter" aria-label={`${name} level ${level} of ${max}, ${title}`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={level} className="mt-1 h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10">
+        <div className={`h-full rounded-full ${bar}`} style={{ width: `${(level / max) * 100}%` }} />
+      </div>
+    </div>
+  );
+  return (
+    <div className="space-y-2 rounded-2xl bg-zinc-50 p-3 dark:bg-white/5">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Your record</p>
+      {row("Saint", saint, SAINT_TITLES[saint], "bg-sky-500")}
+      {row("Villain", villain, VILLAIN_TITLES[villain], "bg-rose-500")}
+    </div>
   );
 }

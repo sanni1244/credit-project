@@ -2,7 +2,10 @@ import "server-only";
 import { ObjectId, type Db } from "mongodb";
 import { GAME } from "@/config/game";
 import { buyLimit, dayKey, fortuneCents, gateCents, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
-import { COMPANY_TYPES, OWN_SALARY, WAGES, conductOf, incomePerHourCents, levelOf, monthOf, type Company, type Points } from "@/lib/conduct";
+import {
+  COMPANY_TYPES, OWN_SALARY, WAGES, conductOf, dailyState, incomePerHourCents, levelOf, monthOf,
+  type Company, type CompanySize, type Daily, type Points,
+} from "@/lib/conduct";
 import { getItems } from "./catalogue";
 import { HttpError } from "./http";
 
@@ -18,7 +21,10 @@ export type PlayerDoc = {
   earnSince?: Date;
   /** Income per hour (cents) from what the player owns, kept up to date on every change. */
   incomeRate?: number;
+  /** One small and one mega company at a time. `company` is the older single slot, read as small. */
+  companies?: Partial<Record<CompanySize, Company | null>>;
   company?: Company | null;
+  daily?: Daily;
   /** Points kept from companies the player closed. */
   pastPoints?: Points;
   createdAt: Date;
@@ -44,15 +50,23 @@ export const publicPlayer = (p: PlayerDoc) => ({
   importedGuest: p.importedGuest,
   earnOn: Boolean(p.earnOn),
   incomePerHourCents: p.incomeRate ?? 0,
-  company: p.company ?? null,
+  companies: companiesOf(p),
   extraPoints: extraPointsOf(p),
+  daily: dailyState(p.daily, dayKey()),
 });
 
-/** Points that don't come from owned items: past companies plus the current one. */
-export function extraPointsOf(p: Pick<PlayerDoc, "company" | "pastPoints">): Points {
+export function companiesOf(p: Pick<PlayerDoc, "companies" | "company">): { small: Company | null; mega: Company | null } {
+  const legacy = !p.companies && p.company ? { ...p.company, size: "small" as const } : null;
+  return { small: p.companies?.small ?? legacy, mega: p.companies?.mega ?? null };
+}
+
+/** Points that don't come from owned items: closed companies plus the open ones. */
+export function extraPointsOf(p: Pick<PlayerDoc, "companies" | "company" | "pastPoints">): Points {
+  const c = companiesOf(p);
+  const open = [c.small, c.mega];
   return {
-    good: (p.pastPoints?.good ?? 0) + (p.company?.good ?? 0),
-    bad: (p.pastPoints?.bad ?? 0) + (p.company?.bad ?? 0),
+    good: (p.pastPoints?.good ?? 0) + open.reduce((n, x) => n + (x?.good ?? 0), 0),
+    bad: (p.pastPoints?.bad ?? 0) + open.reduce((n, x) => n + (x?.bad ?? 0), 0),
   };
 }
 
@@ -77,7 +91,7 @@ export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
 }
 
 type Changed = {
-  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "company" | "pastPoints">>;
+  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "pastPoints" | "daily">>;
   result: unknown;
 };
 type Change = (p: PlayerDoc) => Changed | Promise<Changed>;
@@ -97,6 +111,8 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
     const set = {
       balanceCents: p.balanceCents,
       earnSince: p.earnSince,
+      companies: companiesOf(p),
+      company: null,
       ...next,
       incomeRate: incomePerHourCents(owned, items),
       updatedAt: new Date(),
@@ -135,9 +151,9 @@ export async function trade(
     const counts = { ...today.counts };
 
     if (side === "buy") {
-      const notoriety = levelOf(conductOf(owned, items, extraPointsOf(p)).bad);
+      const pts = conductOf(owned, items, extraPointsOf(p));
       const lim = buyLimit(
-        { balanceCents, owned, today, signedUp: true, adultAllowed: adultOk, notoriety },
+        { balanceCents, owned, today, signedUp: true, adultAllowed: adultOk, notoriety: levelOf(pts.bad), saint: levelOf(pts.good) },
         item,
         want,
         ownedGroupsOf(owned, items),
@@ -182,7 +198,7 @@ function publicPlayerFresh() {
     owned: {},
     today: { day: dayKey(), counts: {} },
     earnOn: false,
-    company: null,
+    companies: { small: null, mega: null },
     pastPoints: { good: 0, bad: 0 },
   };
 }
@@ -198,25 +214,35 @@ export function collectIncome(db: Db, userId: ObjectId) {
 }
 
 export type CompanyAction =
-  | { action: "create"; name: string; type: keyof typeof COMPANY_TYPES; staff: number; wage: keyof typeof WAGES; salary: keyof typeof OWN_SALARY }
-  | { action: "update"; staff?: number; wage?: keyof typeof WAGES; salary?: keyof typeof OWN_SALARY }
-  | { action: "run"; months: number }
-  | { action: "close" };
+  | { action: "create"; size: CompanySize; name: string; type: keyof typeof COMPANY_TYPES; staff: number; wage: keyof typeof WAGES; salary: keyof typeof OWN_SALARY }
+  | { action: "update"; size: CompanySize; staff?: number; wage?: keyof typeof WAGES; salary?: keyof typeof OWN_SALARY }
+  | { action: "run"; size: CompanySize; months: number }
+  | { action: "close"; size: CompanySize };
 
 export function companyAction(db: Db, userId: ObjectId, a: CompanyAction) {
   return mutate(db, userId, (p) => {
-    const c = p.company ?? null;
+    const companies = companiesOf(p);
+    const c = companies[a.size] ?? null;
+    const spec = GAME.company.sizes[a.size];
+    const staffOk = (n: number) => {
+      if (n > spec.maxStaff) throw new HttpError(400, "staff", `A ${spec.label.toLowerCase()} can have up to ${spec.maxStaff.toLocaleString("en-US")} staff.`);
+      return n;
+    };
+    const put = (next: Company | null) => ({ ...companies, [a.size]: next });
     if (a.action === "create") {
-      if (c) throw new HttpError(409, "has_company", "You already run a company. Close it first.");
-      const setup = Math.round(GAME.company.setupUsd * 100);
-      if (p.balanceCents < setup) throw new HttpError(400, "funds", "Not enough money to start a company.");
-      const company: Company = { name: a.name, type: a.type, staff: a.staff, wage: a.wage, salary: a.salary, months: 0, spentCents: setup, good: 0, bad: 0 };
-      return { next: { company, balanceCents: p.balanceCents - setup }, result: { spentCents: setup } };
+      if (c) throw new HttpError(409, "has_company", `You already run a ${spec.label.toLowerCase()}. Close it first.`);
+      const setup = Math.round(spec.setupUsd * 100);
+      if (p.balanceCents < setup) throw new HttpError(400, "funds", "Not enough money to start this company.");
+      const company: Company = {
+        name: a.name, size: a.size, type: a.type, staff: staffOk(a.staff), wage: a.wage, salary: a.salary,
+        months: 0, spentCents: setup, good: 0, bad: 0,
+      };
+      return { next: { companies: put(company), balanceCents: p.balanceCents - setup }, result: { spentCents: setup } };
     }
-    if (!c) throw new HttpError(404, "no_company", "Start a company first.");
+    if (!c) throw new HttpError(404, "no_company", "Start this company first.");
     if (a.action === "update") {
-      const company = { ...c, staff: a.staff ?? c.staff, wage: a.wage ?? c.wage, salary: a.salary ?? c.salary };
-      return { next: { company }, result: null };
+      const company = { ...c, staff: staffOk(a.staff ?? c.staff), wage: a.wage ?? c.wage, salary: a.salary ?? c.salary };
+      return { next: { companies: put(company) }, result: null };
     }
     if (a.action === "run") {
       const m = monthOf(c);
@@ -230,12 +256,26 @@ export function companyAction(db: Db, userId: ObjectId, a: CompanyAction) {
         bad: c.bad + m.bad * a.months,
       };
       return {
-        next: { company, balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents - net) },
-        result: { netCents: net, good: m.good * a.months, bad: m.bad * a.months },
+        next: { companies: put(company), balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents - net) },
+        result: { netCents: net },
       };
     }
     const past = p.pastPoints ?? { good: 0, bad: 0 };
-    return { next: { company: null, pastPoints: { good: past.good + c.good, bad: past.bad + c.bad } }, result: null };
+    return { next: { companies: put(null), pastPoints: { good: past.good + c.good, bad: past.bad + c.bad } }, result: null };
+  });
+}
+
+/** Pays today's daily reward once, growing with the streak of days in a row. */
+export function claimDaily(db: Db, userId: ObjectId) {
+  return mutate(db, userId, (p) => {
+    const today = dayKey();
+    const d = dailyState(p.daily, today);
+    if (d.claimedToday) throw new HttpError(409, "claimed", "You've already had today's reward. Come back tomorrow.");
+    const cents = Math.round(d.rewardUsd * 100);
+    return {
+      next: { daily: { last: today, streak: d.nextStreak }, balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents + cents) },
+      result: { rewardCents: cents, streak: d.nextStreak },
+    };
   });
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Company, CompanyType, OwnSalary, Points, WageLevel } from "./conduct";
+import type { Company, CompanySize, CompanyType, OwnSalary, Points, WageLevel } from "./conduct";
 
 export type PublicUser = { name: string; email: string; adultOk: boolean; needsTerms: boolean; isAdmin: boolean };
 export type PublicPlayer = {
@@ -11,14 +11,15 @@ export type PublicPlayer = {
   importedGuest: boolean;
   earnOn: boolean;
   incomePerHourCents: number;
-  company: Company | null;
+  companies: { small: Company | null; mega: Company | null };
   extraPoints: Points;
+  daily: { claimedToday: boolean; streak: number; nextStreak: number; rewardUsd: number };
 };
 export type CompanyRequest =
-  | { action: "create"; name: string; type: CompanyType; staff: number; wage: WageLevel; salary: OwnSalary }
-  | { action: "update"; staff?: number; wage?: WageLevel; salary?: OwnSalary }
-  | { action: "run"; months: number }
-  | { action: "close" };
+  | { action: "create"; size: CompanySize; name: string; type: CompanyType; staff: number; wage: WageLevel; salary: OwnSalary }
+  | { action: "update"; size: CompanySize; staff?: number; wage?: WageLevel; salary?: OwnSalary }
+  | { action: "run"; size: CompanySize; months: number }
+  | { action: "close"; size: CompanySize };
 export type VisitorStats = {
   now: number;
   today: number;
@@ -54,7 +55,8 @@ export const api = {
   reset: () => call<{ player: PublicPlayer }>("/api/game/reset", {}),
   earn: (on?: boolean) => call<{ player: PublicPlayer }>("/api/game/earn", on === undefined ? {} : { on }),
   company: (b: CompanyRequest) =>
-    call<{ player: PublicPlayer; result: { netCents?: number; good?: number; bad?: number } | null }>("/api/game/company", b),
+    call<{ player: PublicPlayer; result: { netCents?: number } | null }>("/api/game/company", b),
+  daily: () => call<{ player: PublicPlayer; result: { rewardCents: number; streak: number } }>("/api/game/daily", {}),
   importGuest: (owned: Record<string, number>) => call<{ player: PublicPlayer }>("/api/game/import", { owned }),
   heartbeat: (visitorId: string) => call<object>("/api/heartbeat", { visitorId }),
   adminStats: () => call<{ stats: VisitorStats }>("/api/admin/stats"),

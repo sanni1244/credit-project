@@ -8,6 +8,7 @@ import { useHeartbeat } from "@/lib/use-heartbeat";
 import { BalanceBar } from "./BalanceBar";
 import { CatalogueBrowser } from "./CatalogueBrowser";
 import { EmpirePanel } from "./EmpirePanel";
+import type { CompanySize } from "@/lib/conduct";
 import { Providers } from "./Providers";
 import { toast } from "sonner";
 
@@ -34,7 +35,7 @@ function GameScreen() {
   const [termsLater, setTermsLater] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
-  const [companyOpen, setCompanyOpen] = useState(false);
+  const [companyOpen, setCompanyOpen] = useState<CompanySize | null>(null);
   const [auth, setAuth] = useState<null | "signup" | "login">(null);
   const onBlocked = useCallback(() => setGateOpen(true), []);
 
@@ -56,10 +57,10 @@ function GameScreen() {
   return (
     <>
       <BalanceBar onReceipt={() => setReceiptOpen(true)} onAccount={() => setAuth("login")} />
-      <EmpirePanel onCompany={() => setCompanyOpen(true)} onSignUp={() => setAuth("signup")} />
+      <EmpirePanel onCompany={setCompanyOpen} onSignUp={() => setAuth("signup")} />
       <CatalogueBrowser onBlocked={onBlocked} />
       <AnimatePresence>
-        {companyOpen && user && <CompanyDialog key="company" onClose={() => setCompanyOpen(false)} />}
+        {companyOpen && user && <CompanyDialog key={`company-${companyOpen}`} size={companyOpen} onClose={() => setCompanyOpen(null)} />}
         {receiptOpen && <Receipt key="receipt" onClose={() => setReceiptOpen(false)} />}
         {gateOpen && (
           <SignupGate

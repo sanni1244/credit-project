@@ -14,7 +14,9 @@ export type BlockReason =
   | "notoriety"
   | "unavailable"
   | "restricted"
-  | "one-each";
+  | "one-each"
+  | "too-good"
+  | "too-evil";
 
 export type RuleState = {
   balanceCents: number;
@@ -24,6 +26,8 @@ export type RuleState = {
   adultAllowed: boolean;
   /** Villain level (0 to 10), from the Saint vs Villain meters. */
   notoriety?: number;
+  /** Saint level (0 to 10). */
+  saint?: number;
 };
 
 export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -46,7 +50,11 @@ export function buyLimit(
   if (item.a && !(GAME.adultCategoryEnabled && s.adultAllowed)) return { qty: 0, reason: "adult" };
   if (item.l && !s.signedUp) return { qty: 0, reason: "signup" };
   if (item.q !== undefined && !(s.owned[item.q] > 0)) return { qty: 0, reason: "requires" };
-  if (item.y && (s.notoriety ?? 0) < item.y) return { qty: 0, reason: "notoriety" };
+  const villain = s.notoriety ?? 0;
+  const saint = s.saint ?? 0;
+  if (item.y && saint >= GAME.conduct.shadyRefusedAtSaint && saint > villain) return { qty: 0, reason: "too-good" };
+  if (item.y && villain < item.y) return { qty: 0, reason: "notoriety" };
+  if (item.g && villain >= GAME.conduct.goodRefusedAtVillain && villain > saint) return { qty: 0, reason: "too-evil" };
   const have = s.owned[item.i] ?? 0;
   if (item.o && have === 0 && ownedGroups.has(item.o)) return { qty: 0, reason: "group" };
 

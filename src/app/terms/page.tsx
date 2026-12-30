@@ -77,9 +77,10 @@ export default function TermsPage() {
         <h2>6. Game rules that can change</h2>
         <ul>
           <li>
-            <strong>Saint and Villain levels:</strong> what you own and how you run your company give you Saint (good) and Villain
-            (bad) points, shown as levels from 0 to 10. Some items, such as the nuclear ones, unlock only at a Villain level and
-            after you own the Presidency item.
+            <strong>Saint and Villain levels:</strong> what you own and how you run your companies give you Saint (good) and
+            Villain (bad) points, as levels from 0 to 10. You can see them in your account window. Some items, such as the
+            nuclear ones, open only to players with a high enough Villain level who own the Presidency item. Players with a very
+            high Saint level can be refused shady items, and players with a very high Villain level can be refused good causes.
           </li>
           <li>
             <strong>Earning:</strong> with an account, some items pay you while you own them and earning is switched on. Earnings
@@ -87,8 +88,13 @@ export default function TermsPage() {
             earn sell back for {`${Math.round(GAME.earning.sellBackShare * 100)}%`} of their price.
           </li>
           <li>
-            <strong>Your own company:</strong> with an account, you can start one company at a time, choose its staff, pay and
-            your own salary, and run it month by month with game money.
+            <strong>Your own companies:</strong> with an account, you can run one small company and one mega company at a time.
+            Each costs game money to start, which isn&apos;t refunded. You choose its staff, pay and your own salary, and pay to run
+            it month by month.
+          </li>
+          <li>
+            <strong>Daily reward:</strong> with an account, you can collect free game money once a day. The amount grows for each
+            day in a row you collect it, and starts again if you miss a day. Days follow UTC.
           </li>
           <li>
             We may rebalance prices, points, earnings and limits, or reset saves, to keep the game fair and fun. Features still being

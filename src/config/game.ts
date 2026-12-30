@@ -29,19 +29,30 @@ export const GAME = {
     sellBackShare: 0.9,
   },
 
-  // Saint vs Villain: good and bad points come from items (per $1,000 spent) and from your company.
-  // Level = number of digits in the points minus 3, from 0 to 10.
+  // Saint vs Villain: good and bad points come from items (per $1,000 spent) and from your companies.
+  // Level = number of digits in the points minus 3, from 0 to 10. Kept low-key: shown in the account
+  // window, and as a reason when something is refused.
   conduct: {
     maxLevel: 10,
+    // At this Villain level (and more Villain than Saint), good causes refuse your money.
+    goodRefusedAtVillain: 6,
+    // At this Saint level (and more Saint than Villain), the shady items refuse you.
+    shadyRefusedAtSaint: 6,
   },
 
-  // Your own company: a way to spend on staff, with good or bad points for how you run it.
+  // Your own companies: one small and one mega at a time, each paid for from your fortune.
   company: {
-    setupUsd: 5_000_000,
-    maxStaff: 10_000,
     maxMonthsPerRun: 12,
     overheadPerStaffUsd: 1_500, // office, tools and the rest, per person per month
+    sizes: {
+      small: { label: "Small company", setupUsd: 25_000_000, maxStaff: 500, overheadFactor: 1 },
+      mega: { label: "Mega company", setupUsd: 2_000_000_000, maxStaff: 10_000, overheadFactor: 1.5 },
+    },
   },
+
+  // Daily reward for signed-in players, by streak day (day 7 and later pay the last amount).
+  // Missing a day starts the streak again. Days follow UTC, like the daily buying limits.
+  dailyRewardUsd: [100_000_000, 250_000_000, 500_000_000, 1_000_000_000, 2_000_000_000, 3_500_000_000, 5_000_000_000],
 
   // Ten-minute Rush rules from the plan (not wired into the UI yet).
   rush: {

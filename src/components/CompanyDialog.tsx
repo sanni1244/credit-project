@@ -4,7 +4,7 @@ import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { GAME } from "@/config/game";
-import { COMPANY_TYPES, OWN_SALARY, WAGES, monthOf, type CompanyType, type OwnSalary, type WageLevel } from "@/lib/conduct";
+import { COMPANY_TYPES, OWN_SALARY, WAGES, monthOf, type CompanySize, type CompanyType, type OwnSalary, type WageLevel } from "@/lib/conduct";
 import { useGame } from "@/lib/game";
 import { CloseButton, Modal } from "./Motion";
 import { Money } from "./Money";
@@ -42,8 +42,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-function StaffField({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  const max = GAME.company.maxStaff;
+function StaffField({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
@@ -82,21 +81,21 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-const points = (n: number) => Math.round(n).toLocaleString();
-
-export default function CompanyDialog({ onClose }: { onClose: () => void }) {
+export default function CompanyDialog({ size, onClose }: { size: CompanySize; onClose: () => void }) {
   const { state, runCompany } = useGame();
   const cur = state.currency;
-  const company = state.company;
+  const company = state.companies[size];
+  const spec = GAME.company.sizes[size];
   const [name, setName] = useState("");
   const [type, setType] = useState<CompanyType>(company?.type ?? "tech");
-  const [staff, setStaff] = useState(company?.staff ?? 100);
+  const [staff, setStaff] = useState(company?.staff ?? Math.min(100, spec.maxStaff));
   const [wage, setWage] = useState<WageLevel>(company?.wage ?? "fair");
   const [salary, setSalary] = useState<OwnSalary>(company?.salary ?? "modest");
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
 
-  const plan = monthOf({ type, staff, wage, salary });
+  const plan = monthOf({ size, type, staff, wage, salary });
+  const canStart = state.balanceCents >= spec.setupUsd * 100;
   const changed = company && (company.staff !== staff || company.wage !== wage || company.salary !== salary);
 
   async function act(run: () => Promise<unknown>, ok: string) {
@@ -112,12 +111,12 @@ export default function CompanyDialog({ onClose }: { onClose: () => void }) {
   }
 
   const create = () =>
-    act(() => runCompany({ action: "create", name: name.trim(), type, staff, wage, salary }), `${name.trim()} is open for business`);
-  const save = () => act(() => runCompany({ action: "update", staff, wage, salary }), "Changes saved");
+    act(() => runCompany({ action: "create", size, name: name.trim(), type, staff, wage, salary }), `${name.trim()} is open for business`);
+  const save = () => act(() => runCompany({ action: "update", size, staff, wage, salary }), "Changes saved");
   const run = (months: number) =>
     act(async () => {
-      if (changed) await runCompany({ action: "update", staff, wage, salary });
-      return runCompany({ action: "run", months });
+      if (changed) await runCompany({ action: "update", size, staff, wage, salary });
+      return runCompany({ action: "run", size, months });
     }, months === 1 ? "Ran your company for a month" : `Ran your company for ${months} months`);
 
   const nameOk = /^[\p{L}\p{N} .,&'!-]{2,40}$/u.test(name.trim());
@@ -127,28 +126,27 @@ export default function CompanyDialog({ onClose }: { onClose: () => void }) {
       <div className="bg-gradient-to-br from-emerald-700 to-emerald-900 px-5 pb-4 pt-5 text-white">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200">Your company</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200">{spec.label}</p>
             <h2 id="company-title" className="mt-1 truncate text-xl font-extrabold">
-              {company ? company.name : "Start a company"}
+              {company ? company.name : `Start a ${spec.label.toLowerCase()}`}
             </h2>
             <p className="mt-1 text-xs text-emerald-100/90">
               {company
                 ? `${COMPANY_TYPES[company.type].label} · open for ${company.months} months`
-                : "Pay people from your fortune. How you treat them moves your Saint and Villain levels."}
+                : `Up to ${spec.maxStaff.toLocaleString()} staff, paid from your fortune every month you run it.`}
             </p>
           </div>
           <CloseButton onClick={onClose} />
         </div>
       </div>
 
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
+      <div className="space-y-4 px-5 py-4">
         {company && (
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Stat label="Spent so far">
               <Money usd={company.spentCents / 100} currency={cur} />
             </Stat>
-            <Stat label="Saint points">{points(company.good)}</Stat>
-            <Stat label="Villain points">{points(company.bad)}</Stat>
+            <Stat label="Months open">{company.months.toLocaleString()}</Stat>
           </div>
         )}
 
@@ -163,16 +161,11 @@ export default function CompanyDialog({ onClose }: { onClose: () => void }) {
             <div>
               <p className="mb-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">What it does</p>
               <Select label="What the company does" value={type} options={typeOptions} onChange={setType} />
-              {(COMPANY_TYPES[type].bad > 0 || COMPANY_TYPES[type].good > 0) && (
-                <p className={`mt-1.5 text-[11px] ${COMPANY_TYPES[type].bad ? "text-rose-700 dark:text-rose-300" : "text-sky-700 dark:text-sky-300"}`}>
-                  {COMPANY_TYPES[type].bad ? "This kind of company adds Villain points for every person on staff." : "This kind of company adds Saint points for every person on staff."}
-                </p>
-              )}
             </div>
           </>
         )}
 
-        <StaffField value={staff} onChange={setStaff} />
+        <StaffField value={staff} max={spec.maxStaff} onChange={setStaff} />
         <Choice label="Staff pay" value={wage} onChange={setWage} options={(Object.keys(WAGES) as WageLevel[]).map((k) => ({ value: k, label: WAGES[k].label }))} />
         <Choice label="Your own salary" value={salary} onChange={setSalary} options={(Object.keys(OWN_SALARY) as OwnSalary[]).map((k) => ({ value: k, label: OWN_SALARY[k].label }))} />
 
@@ -191,15 +184,11 @@ export default function CompanyDialog({ onClose }: { onClose: () => void }) {
             <dd className="text-right font-bold tabular-nums">
               <Money usd={Math.abs(plan.netCents) / 100} currency={cur} />
             </dd>
-            <dt className="text-sky-700 dark:text-sky-300">Saint points</dt>
-            <dd className="text-right font-semibold tabular-nums text-sky-700 dark:text-sky-300">{`+${points(plan.good)}`}</dd>
-            <dt className="text-rose-700 dark:text-rose-300">Villain points</dt>
-            <dd className="text-right font-semibold tabular-nums text-rose-700 dark:text-rose-300">{`+${points(plan.bad)}`}</dd>
           </dl>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-t border-black/[0.06] px-5 py-4 dark:border-white/10">
+      <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-black/[0.06] bg-white/95 px-5 py-4 backdrop-blur dark:border-white/10 dark:bg-zinc-900/95">
         {company ? (
           <>
             <button type="button" disabled={busy} onClick={() => run(1)} className="btn flex-1 bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50">
@@ -229,10 +218,16 @@ export default function CompanyDialog({ onClose }: { onClose: () => void }) {
             </button>
           </>
         ) : (
-          <button type="button" disabled={busy || !nameOk} onClick={create} className="btn w-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50">
-            <span>Start it for </span>
-            <Money usd={GAME.company.setupUsd} currency={cur} />
-          </button>
+          <>
+            <p className="w-full text-[11px] text-zinc-500 dark:text-zinc-400">
+              {canStart ? "The start-up cost comes out of your fortune and isn't refunded." : "You don't have enough money left to start this company."}
+            </p>
+            <button type="button" disabled={busy || !nameOk || !canStart} onClick={create} className="btn w-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50">
+              <span>Pay </span>
+              <Money usd={spec.setupUsd} currency={cur} />
+              <span> to start it</span>
+            </button>
+          </>
         )}
       </div>
 
@@ -241,12 +236,12 @@ export default function CompanyDialog({ onClose }: { onClose: () => void }) {
           <ConfirmDialog
             key="close"
             title="Close the company?"
-            body="Everyone is let go and the company is gone. You keep the Saint and Villain points it earned, and the money it cost isn't refunded."
+            body="Everyone is let go and the company is gone. The money it cost isn't refunded."
             confirmLabel="Close it"
             onCancel={() => setConfirmClose(false)}
             onConfirm={() => {
               setConfirmClose(false);
-              act(() => runCompany({ action: "close" }), "Company closed").then(onClose);
+              act(() => runCompany({ action: "close", size }), "Company closed").then(onClose);
             }}
           />
         )}

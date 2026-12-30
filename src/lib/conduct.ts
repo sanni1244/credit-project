@@ -69,8 +69,12 @@ export const OWN_SALARY = {
 } as const;
 export type OwnSalary = keyof typeof OWN_SALARY;
 
+export type CompanySize = keyof typeof GAME.company.sizes;
+export const COMPANY_SIZES = Object.keys(GAME.company.sizes) as CompanySize[];
+
 export type Company = {
   name: string;
+  size: CompanySize;
   type: CompanyType;
   staff: number;
   wage: WageLevel;
@@ -82,17 +86,34 @@ export type Company = {
 };
 
 /** What running the company for one month costs (negative means it made money) and the points it adds. */
-export function monthOf(c: Pick<Company, "type" | "staff" | "wage" | "salary">) {
+export function monthOf(c: Pick<Company, "type" | "staff" | "wage" | "salary"> & { size?: CompanySize }) {
   const t = COMPANY_TYPES[c.type];
   const w = WAGES[c.wage];
   const s = OWN_SALARY[c.salary];
   // Revenue per person grows a little with good pay (happier staff), but never covers fair pay plus overhead.
   const productivity = c.wage === "generous" ? 1.15 : c.wage === "low" ? 0.8 : 1;
   // Your own salary goes back to you, so it only moves your points, not your money.
-  const costUsd = c.staff * (w.perMonth + GAME.company.overheadPerStaffUsd);
+  const overhead = GAME.company.overheadPerStaffUsd * GAME.company.sizes[c.size ?? "small"].overheadFactor;
+  const costUsd = c.staff * (w.perMonth + overhead);
   const revenueUsd = c.staff * t.revenuePerStaff * productivity;
   const netCents = Math.round((costUsd - revenueUsd) * 100);
   const good = c.staff * (w.good + t.good) + s.good;
   const bad = c.staff * (w.bad + t.bad) + s.bad;
   return { netCents, costCents: Math.round(costUsd * 100), revenueCents: Math.round(revenueUsd * 100), good, bad };
+}
+
+// ---------- daily reward ----------
+
+export type Daily = { last: string; streak: number };
+
+const prevDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/** Where the daily reward stands today: the streak it would make and what it pays. */
+export function dailyState(d: Daily | null | undefined, today: string) {
+  const claimedToday = d?.last === today;
+  const streakNow = !d ? 0 : d.last === today || d.last === prevDay(today) ? d.streak : 0;
+  const nextStreak = claimedToday ? streakNow : streakNow + 1;
+  const table = GAME.dailyRewardUsd;
+  const rewardUsd = table[Math.min(nextStreak, table.length) - 1] ?? table[0];
+  return { claimedToday, streak: streakNow, nextStreak, rewardUsd };
 }
