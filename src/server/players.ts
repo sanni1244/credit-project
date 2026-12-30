@@ -7,6 +7,7 @@ import {
   type Company, type CompanySize, type CompanyType, type Country, type CountryPolicies, type Daily, type Policies, type Points,
 } from "@/lib/conduct";
 import { getItems } from "./catalogue";
+import { nextEventDelayMs, rollEvent, type GameEvent } from "./events";
 import { HttpError } from "./http";
 
 export type PlayerDoc = {
@@ -25,6 +26,9 @@ export type PlayerDoc = {
   companies?: Partial<Record<CompanySize, Company | null>>;
   company?: Company | null;
   daily?: Daily;
+  /** When the next random event can happen (ms), and events waiting to be shown. */
+  nextEventAt?: number;
+  events?: GameEvent[];
   /** The country the player is running, if any. */
   country?: Country | null;
   /** Points kept from companies and countries the player closed. */
@@ -54,6 +58,7 @@ export const publicPlayer = (p: PlayerDoc) => ({
   incomePerHourCents: p.incomeRate ?? 0,
   companies: companiesOf(p),
   country: p.country ? withCountryPolicies(p.country) : null,
+  events: p.events ?? [],
   extraPoints: extraPointsOf(p),
   daily: dailyState(p.daily, dayKey()),
 });
@@ -161,6 +166,35 @@ function settleCountry(p: PlayerDoc, now = Date.now()): PlayerDoc {
   };
 }
 
+/** When its time has come, a random event happens and waits for the player to read it. */
+function maybeEvent(p: PlayerDoc, items: Map<number, import("@/lib/catalogue-types").Item>, now = Date.now()): PlayerDoc {
+  if (p.nextEventAt === undefined) return { ...p, nextEventAt: now + nextEventDelayMs() };
+  if (now < p.nextEventAt) return p;
+  const waiting = p.events ?? [];
+  const next = { ...p, nextEventAt: now + nextEventDelayMs() };
+  if (waiting.length >= GAME.events.maxWaiting) return next;
+  const c = companiesOf(p);
+  const ev = rollEvent({
+    balanceCents: p.balanceCents,
+    owned: p.owned,
+    items,
+    companies: [c.small, c.mega].filter((x): x is Company => Boolean(x)),
+    country: p.country,
+    incomePerHourCents: p.earnOn ? p.incomeRate : 0,
+  });
+  if (!ev) return next;
+  return {
+    ...next,
+    balanceCents: Math.max(0, Math.min(MAX_BALANCE_CENTS, p.balanceCents + ev.amountCents)),
+    events: [...waiting, ev],
+  };
+}
+
+/** Marks an event as read. */
+export function dismissEvent(db: Db, userId: ObjectId, at: number) {
+  return mutate(db, userId, (p) => ({ next: { events: (p.events ?? []).filter((e) => e.at !== at) }, result: null }));
+}
+
 export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
   const col = db.collection<PlayerDoc>("players");
   const found = await col.findOne({ _id: userId });
@@ -171,7 +205,7 @@ export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
 }
 
 type Changed = {
-  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "country" | "pastPoints" | "daily">>;
+  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "country" | "pastPoints" | "daily" | "events">>;
   result: unknown;
 };
 type Change = (p: PlayerDoc) => Changed | Promise<Changed>;
@@ -184,7 +218,8 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
   const col = db.collection<PlayerDoc>("players");
   for (let attempt = 0; attempt < 5; attempt++) {
     const p0 = await loadPlayer(db, userId);
-    const p = settleCountry(settleCompanies(settleIncome(p0)));
+    const settled = settleCountry(settleCompanies(settleIncome(p0)));
+    const p = maybeEvent(settled, await getItems(Object.keys(settled.owned).map(Number)));
     const { next, result } = await change(p);
     const owned = next.owned ?? p.owned;
     const items = await getItems(Object.keys(owned).map(Number));
@@ -194,6 +229,8 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
       companies: companiesOf(p),
       company: null,
       country: p.country ?? null,
+      events: p.events ?? [],
+      nextEventAt: p.nextEventAt,
       ...next,
       incomeRate: incomePerHourCents(owned, items),
       updatedAt: new Date(),
@@ -288,6 +325,7 @@ function publicPlayerFresh() {
     earnOn: false,
     companies: { small: null, mega: null },
     country: null,
+    events: [],
     pastPoints: { good: 0, bad: 0 },
   };
 }

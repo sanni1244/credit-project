@@ -60,6 +60,13 @@ export const GAME = {
     presidencyItem: "Buy the Presidency (satire)",
   },
 
+  // Random events: one happens every few minutes at random while you play, good or bad.
+  events: {
+    minMinutes: 3,
+    maxMinutes: 9,
+    maxWaiting: 5, // events kept for you to read if you're away
+  },
+
   // Daily reward for signed-in players, by streak day (day 7 and later pay the last amount).
   // Missing a day starts the streak again. Days follow UTC, like the daily buying limits.
   dailyRewardUsd: [100_000_000, 250_000_000, 500_000_000, 1_000_000_000, 2_000_000_000, 3_500_000_000, 5_000_000_000],

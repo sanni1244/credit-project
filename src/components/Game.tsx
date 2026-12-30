@@ -19,6 +19,7 @@ const SignupGate = dynamic(() => import("./SignupGate"), { ssr: false });
 const TermsGate = dynamic(() => import("./TermsGate"), { ssr: false });
 const CompanyDialog = dynamic(() => import("./CompanyDialog"), { ssr: false });
 const CountryDialog = dynamic(() => import("./CountryDialog"), { ssr: false });
+const EventCard = dynamic(() => import("./EventCard"), { ssr: false });
 
 export function Game() {
   useHeartbeat(true);
@@ -32,7 +33,8 @@ export function Game() {
 }
 
 function GameScreen() {
-  const { syncError, user } = useGame();
+  const { syncError, user, state, readEvent } = useGame();
+  const event = state.events[0];
   const [termsLater, setTermsLater] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
@@ -63,6 +65,9 @@ function GameScreen() {
       <CatalogueBrowser onBlocked={onBlocked} />
       <AnimatePresence>
         {companyOpen && user && <CompanyDialog key={`company-${companyOpen}`} size={companyOpen} onClose={() => setCompanyOpen(null)} />}
+        {event && !auth && !receiptOpen && !companyOpen && !countryOpen && !gateOpen && (
+          <EventCard key={`event-${event.at}`} event={event} waiting={state.events.length} currency={state.currency} onDone={() => readEvent(event.at)} />
+        )}
         {countryOpen && user && <CountryDialog key="country" onClose={() => setCountryOpen(false)} />}
         {receiptOpen && <Receipt key="receipt" onClose={() => setReceiptOpen(false)} />}
         {gateOpen && (

@@ -102,6 +102,11 @@ export default function TermsPage() {
             stops it. This is satire and says nothing about any real country.
           </li>
           <li>
+            <strong>Random events:</strong> every few minutes while you play, something may happen at random, good or bad, such
+            as a tax refund, a storm, a big order for your company or floods in your country. Each one changes your game money,
+            and a card explains it. Events are made up and describe no real people or events.
+          </li>
+          <li>
             <strong>Daily reward:</strong> with an account, you can collect free game money once a day. The amount grows for each
             day in a row you collect it, and starts again if you miss a day. Days follow UTC.
           </li>

@@ -13,6 +13,7 @@ export type PublicPlayer = {
   incomePerHourCents: number;
   companies: { small: Company | null; mega: Company | null };
   country: Country | null;
+  events: GameEvent[];
   extraPoints: Points;
   daily: { claimedToday: boolean; streak: number; nextStreak: number; rewardUsd: number };
 };
@@ -22,6 +23,7 @@ export type CompanyRequest =
   | { action: "pause"; size: CompanySize }
   | { action: "resume"; size: CompanySize }
   | { action: "close"; size: CompanySize };
+export type GameEvent = { id: number; at: number; title: string; body: string; amountCents: number };
 export type CountryRequest =
   | ({ action: "start"; itemId: number } & CountryPolicies)
   | ({ action: "update" } & Partial<CountryPolicies>)
@@ -65,6 +67,9 @@ export const api = {
   company: (b: CompanyRequest) =>
     call<{ player: PublicPlayer; result: { netCents?: number } | null }>("/api/game/company", b),
   country: (b: CountryRequest) => call<{ player: PublicPlayer; result: null }>("/api/game/country", b),
+  dismissEvent: (at: number) => call<{ player: PublicPlayer }>("/api/game/events", { at }),
+  guestEvent: (balanceCents: number, owned: Record<string, number>) =>
+    call<{ event: GameEvent | null }>("/api/game/guest-event", { balanceCents, owned }),
   daily: () => call<{ player: PublicPlayer; result: { rewardCents: number; streak: number } }>("/api/game/daily", {}),
   importGuest: (owned: Record<string, number>) => call<{ player: PublicPlayer }>("/api/game/import", { owned }),
   heartbeat: (visitorId: string) => call<object>("/api/heartbeat", { visitorId }),

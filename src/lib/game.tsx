@@ -15,7 +15,7 @@ import { GAME } from "@/config/game";
 import type { Item, RuleItem } from "./catalogue-types";
 import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
-import { api, type CompanyRequest, type CountryRequest, type PublicPlayer, type PublicUser } from "./api";
+import { api, type CompanyRequest, type CountryRequest, type GameEvent, type PublicPlayer, type PublicUser } from "./api";
 import { conductOf, levelOf, type Points } from "./conduct";
 import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
 
@@ -26,6 +26,7 @@ type Extra = {
   incomePerHourCents: number;
   companies: PublicPlayer["companies"];
   country: PublicPlayer["country"];
+  events: GameEvent[];
   extraPoints: Points;
   daily: PublicPlayer["daily"] | null;
 };
@@ -43,7 +44,9 @@ type Action =
   | { type: "currency"; currency: Currency }
   | { type: "step"; step: State["step"] }
   | { type: "load"; game: Partial<RuleState & Extra> }
-  | { type: "hydrate"; state: State };
+  | { type: "hydrate"; state: State }
+  | { type: "guest-event"; event: GameEvent }
+  | { type: "event-read"; at: number };
 
 const GUEST_KEY = "bdm:guest:v2";
 const PREFS_KEY = "bdm:prefs:v1";
@@ -58,6 +61,7 @@ const freshGame = (): RuleState & Extra => ({
   incomePerHourCents: 0,
   companies: { small: null, mega: null },
   country: null,
+  events: [],
   extraPoints: { good: 0, bad: 0 },
   daily: null,
 });
@@ -72,6 +76,14 @@ function reducer(s: State, a: Action): State {
       return { ...s, ...a.game };
     case "reset":
       return { ...s, ...freshGame(), signedUp: s.signedUp, adultAllowed: s.adultAllowed };
+    case "guest-event":
+      return {
+        ...s,
+        balanceCents: Math.max(0, s.balanceCents + a.event.amountCents),
+        events: [...s.events, a.event].slice(-GAME.events.maxWaiting),
+      };
+    case "event-read":
+      return { ...s, events: s.events.filter((e) => e.at !== a.at) };
     case "currency":
       return { ...s, currency: a.currency };
     case "step":
@@ -110,6 +122,7 @@ const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState & Extr
   incomePerHourCents: p.incomePerHourCents ?? 0,
   companies: p.companies ?? { small: null, mega: null },
   country: p.country ?? null,
+  events: p.events ?? [],
   extraPoints: p.extraPoints ?? { good: 0, bad: 0 },
   daily: p.daily ?? null,
 });
@@ -137,6 +150,7 @@ type GameApi = {
   runCompany: (req: CompanyRequest) => Promise<{ netCents?: number } | null>;
   claimDaily: () => Promise<{ rewardCents: number; streak: number }>;
   runCountry: (req: CountryRequest) => Promise<void>;
+  readEvent: (at: number) => void;
   limitFor: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   buy: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   sell: (item: Item, want: number) => number;
@@ -329,16 +343,41 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const claimDaily = useCallback(async () => (await serverChange(() => api.daily())).result, [serverChange]);
 
-  // While earning is on or a company is open, bring the balance up to date every minute.
-  const companyRunning = Object.values(state.companies).some((c) => c && !c.paused) || Boolean(state.country && !state.country.paused);
-  const earning = state.earnOn && state.incomePerHourCents > 0;
+  // Signed in: bring the balance up to date every minute (earning, companies, the country and random events).
   useEffect(() => {
-    if (!user || (!earning && !companyRunning)) return;
+    if (!user) return;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") serverChange(() => api.earn()).catch(() => undefined);
     }, GAME.company.secondsPerMonth * 1000);
     return () => clearInterval(id);
-  }, [user, earning, companyRunning, serverChange]);
+  }, [user, serverChange]);
+
+  // Guests: random events every few minutes, applied to the save in this browser.
+  useEffect(() => {
+    if (user || !loaded) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const ms = (GAME.events.minMinutes + Math.random() * (GAME.events.maxMinutes - GAME.events.minMinutes)) * 60_000;
+      timer = setTimeout(async () => {
+        const s = stateRef.current;
+        if (document.visibilityState === "visible" && s.events.length < GAME.events.maxWaiting) {
+          const res = await api.guestEvent(s.balanceCents, s.owned).catch(() => null);
+          if (res?.event && !userRef.current) dispatch({ type: "guest-event", event: res.event });
+        }
+        schedule();
+      }, ms);
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [user, loaded]);
+
+  const readEvent = useCallback(
+    (at: number) => {
+      dispatch({ type: "event-read", at });
+      if (userRef.current) serverChange(() => api.dismissEvent(at)).catch(() => undefined);
+    },
+    [serverChange],
+  );
 
   const buy = useCallback(
     (item: Item, want: number) => {
@@ -430,6 +469,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       runCompany,
       claimDaily,
       runCountry,
+      readEvent,
       limitFor,
       buy,
       sell,
@@ -438,7 +478,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       logout,
       dispatch,
     }),
-    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, runCountry, limitFor, buy, sell, reset, signedIn, logout],
+    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, runCountry, readEvent, limitFor, buy, sell, reset, signedIn, logout],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }
