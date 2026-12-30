@@ -45,8 +45,9 @@ export const GAME = {
     maxMonthsPerRun: 12,
     overheadPerStaffUsd: 1_500, // office, tools and the rest, per person per month
     sizes: {
-      small: { label: "Small company", setupUsd: 25_000_000, maxStaff: 500, overheadFactor: 1 },
-      mega: { label: "Mega company", setupUsd: 2_000_000_000, maxStaff: 10_000, overheadFactor: 1.5 },
+      // Mega companies pay a little more, cost more to run and sell more per person.
+      small: { label: "Small company", setupUsd: 25_000_000, maxStaff: 500, wageFactor: 1, overheadFactor: 1, salesFactor: 1 },
+      mega: { label: "Mega company", setupUsd: 2_000_000_000, maxStaff: 10_000, wageFactor: 1.15, overheadFactor: 1.4, salesFactor: 1.25 },
     },
   },
 

@@ -3,8 +3,8 @@ import { ObjectId, type Db } from "mongodb";
 import { GAME } from "@/config/game";
 import { buyLimit, dayKey, fortuneCents, gateCents, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
 import {
-  COMPANY_TYPES, OWN_SALARY, WAGES, conductOf, dailyState, incomePerHourCents, levelOf, monthOf,
-  type Company, type CompanySize, type Daily, type Points,
+  conductOf, dailyState, incomePerHourCents, levelOf, monthOf, withPolicies,
+  type Company, type CompanySize, type CompanyType, type Daily, type Policies, type Points,
 } from "@/lib/conduct";
 import { getItems } from "./catalogue";
 import { HttpError } from "./http";
@@ -57,7 +57,8 @@ export const publicPlayer = (p: PlayerDoc) => ({
 
 export function companiesOf(p: Pick<PlayerDoc, "companies" | "company">): { small: Company | null; mega: Company | null } {
   const legacy = !p.companies && p.company ? { ...p.company, size: "small" as const } : null;
-  return { small: p.companies?.small ?? legacy, mega: p.companies?.mega ?? null };
+  const fix = (c: Company | null | undefined) => (c ? withPolicies(c) : null);
+  return { small: fix(p.companies?.small ?? legacy), mega: fix(p.companies?.mega) };
 }
 
 /** Points that don't come from owned items: closed companies plus the open ones. */
@@ -214,8 +215,8 @@ export function collectIncome(db: Db, userId: ObjectId) {
 }
 
 export type CompanyAction =
-  | { action: "create"; size: CompanySize; name: string; type: keyof typeof COMPANY_TYPES; staff: number; wage: keyof typeof WAGES; salary: keyof typeof OWN_SALARY }
-  | { action: "update"; size: CompanySize; staff?: number; wage?: keyof typeof WAGES; salary?: keyof typeof OWN_SALARY }
+  | ({ action: "create"; size: CompanySize; name: string; type: CompanyType; staff: number } & Partial<Policies>)
+  | ({ action: "update"; size: CompanySize; staff?: number } & Partial<Policies>)
   | { action: "run"; size: CompanySize; months: number }
   | { action: "close"; size: CompanySize };
 
@@ -233,15 +234,18 @@ export function companyAction(db: Db, userId: ObjectId, a: CompanyAction) {
       if (c) throw new HttpError(409, "has_company", `You already run a ${spec.label.toLowerCase()}. Close it first.`);
       const setup = Math.round(spec.setupUsd * 100);
       if (p.balanceCents < setup) throw new HttpError(400, "funds", "Not enough money to start this company.");
-      const company: Company = {
-        name: a.name, size: a.size, type: a.type, staff: staffOk(a.staff), wage: a.wage, salary: a.salary,
-        months: 0, spentCents: setup, good: 0, bad: 0,
-      };
+      const { action: _a, ...rest } = a;
+      void _a;
+      const company: Company = withPolicies({ ...rest, staff: staffOk(a.staff), months: 0, spentCents: setup, good: 0, bad: 0 });
       return { next: { companies: put(company), balanceCents: p.balanceCents - setup }, result: { spentCents: setup } };
     }
     if (!c) throw new HttpError(404, "no_company", "Start this company first.");
     if (a.action === "update") {
-      const company = { ...c, staff: staffOk(a.staff ?? c.staff), wage: a.wage ?? c.wage, salary: a.salary ?? c.salary };
+      const { action: _a, size: _s, ...changes } = a;
+      void _a;
+      void _s;
+      const defined = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+      const company = withPolicies({ ...c, ...defined, staff: staffOk(a.staff ?? c.staff) });
       return { next: { companies: put(company) }, result: null };
     }
     if (a.action === "run") {

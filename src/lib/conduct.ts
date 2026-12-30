@@ -39,67 +39,158 @@ export function incomePerHourCents(owned: Record<string, number>, byId: Map<numb
   return Math.floor(perFive * 12);
 }
 
-// ---------- your own company ----------
+// ---------- your own companies ----------
+// Game numbers, not measured figures. Money per person is per month, in US dollars.
 
 export const COMPANY_TYPES = {
-  tech: { label: "Tech start-up", revenuePerStaff: 5_200, good: 0, bad: 0 },
-  clean: { label: "Clean energy", revenuePerStaff: 4_000, good: 2, bad: 0 },
-  food: { label: "Food and drinks", revenuePerStaff: 3_200, good: 0, bad: 0 },
-  media: { label: "Media and films", revenuePerStaff: 4_200, good: 0, bad: 0 },
-  fashion: { label: "Fashion", revenuePerStaff: 3_600, good: 0, bad: 0 },
-  airline: { label: "Airline", revenuePerStaff: 5_000, good: 0, bad: 1 },
-  plastic: { label: "Plastic factory", revenuePerStaff: 4_400, good: 0, bad: 2 },
-  oil: { label: "Oil and gas", revenuePerStaff: 6_500, good: 0, bad: 3 },
-  coal: { label: "Coal mine", revenuePerStaff: 4_800, good: 0, bad: 3 },
-  tobacco: { label: "Tobacco", revenuePerStaff: 5_400, good: 0, bad: 3 },
+  tech: { label: "Tech start-up", marketWage: 9_000, revenuePerStaff: 11_000, good: 0, bad: 0 },
+  clean: { label: "Clean energy", marketWage: 6_500, revenuePerStaff: 8_200, good: 2, bad: 0 },
+  food: { label: "Food and drinks", marketWage: 3_000, revenuePerStaff: 4_900, good: 0, bad: 0 },
+  media: { label: "Media and films", marketWage: 6_000, revenuePerStaff: 7_900, good: 0, bad: 0 },
+  fashion: { label: "Fashion", marketWage: 3_500, revenuePerStaff: 5_500, good: 0, bad: 0 },
+  airline: { label: "Airline", marketWage: 6_500, revenuePerStaff: 8_600, good: 0, bad: 1 },
+  plastic: { label: "Plastic factory", marketWage: 4_000, revenuePerStaff: 6_300, good: 0, bad: 2 },
+  oil: { label: "Oil and gas", marketWage: 8_000, revenuePerStaff: 11_500, good: 0, bad: 3 },
+  coal: { label: "Coal mine", marketWage: 4_500, revenuePerStaff: 6_900, good: 0, bad: 3 },
+  tobacco: { label: "Tobacco", marketWage: 4_000, revenuePerStaff: 6_600, good: 0, bad: 3 },
 } as const;
 export type CompanyType = keyof typeof COMPANY_TYPES;
 
-export const WAGES = {
-  low: { label: "Below fair", perMonth: 1_200, good: 0, bad: 2 },
-  fair: { label: "Fair", perMonth: 4_500, good: 1, bad: 0 },
-  generous: { label: "Generous", perMonth: 9_000, good: 2, bad: 0 },
-} as const;
-export type WageLevel = keyof typeof WAGES;
+type Option = { label: string; mood: number; good: number; bad: number; [extra: string]: number | string };
 
-export const OWN_SALARY = {
-  token: { label: "$1 a year", perMonth: 0.08, good: 2_000, bad: 0 },
-  modest: { label: "$10K a month", perMonth: 10_000, good: 500, bad: 0 },
-  huge: { label: "$5M a month", perMonth: 5_000_000, good: 0, bad: 2_000 },
-} as const;
-export type OwnSalary = keyof typeof OWN_SALARY;
+/** The ways you run a company. Each option moves staff mood (and so output) and your points. */
+export const POLICIES = {
+  wage: {
+    label: "Staff pay",
+    options: {
+      low: { label: "Below market", share: 0.6, mood: -2, good: 0, bad: 2 },
+      fair: { label: "Market rate", share: 1, mood: 0, good: 1, bad: 0 },
+      generous: { label: "Above market", share: 1.4, mood: 2, good: 2, bad: 0 },
+    },
+  },
+  bonus: {
+    label: "Bonuses",
+    options: {
+      none: { label: "None", mood: 0, good: 0, bad: 0 },
+      yearly: { label: "Yearly bonus", mood: 1, good: 1, bad: 0 },
+      profit: { label: "Profit share", mood: 2, good: 1, bad: 0 },
+    },
+  },
+  benefits: {
+    label: "Health and pension",
+    options: {
+      none: { label: "None", share: 0, mood: -1, good: 0, bad: 1 },
+      basic: { label: "Basic", share: 0.1, mood: 0, good: 0, bad: 0 },
+      full: { label: "Full cover", share: 0.25, mood: 1, good: 1, bad: 0 },
+    },
+  },
+  hours: {
+    label: "Working hours",
+    options: {
+      flexible: { label: "Flexible", output: 0.95, mood: 1, good: 1, bad: 0 },
+      normal: { label: "Normal", output: 1, mood: 0, good: 0, bad: 0 },
+      long: { label: "Long hours", output: 1.2, mood: -2, good: 0, bad: 2 },
+    },
+  },
+  quality: {
+    label: "Product quality",
+    options: {
+      budget: { label: "Budget", materials: 400, price: 0.75, mood: 0, good: 0, bad: 1 },
+      standard: { label: "Standard", materials: 1_000, price: 1, mood: 0, good: 0, bad: 0 },
+      premium: { label: "Premium", materials: 2_400, price: 1.3, mood: 1, good: 0, bad: 0 },
+    },
+  },
+  salary: {
+    label: "Your own salary",
+    options: {
+      modest: { label: "Modest", share: 0.002, mood: 1, good: 1, bad: 0 },
+      market: { label: "Market", share: 0.02, mood: 0, good: 0, bad: 0 },
+      greedy: { label: "Greedy", share: 0.12, mood: -2, good: 0, bad: 2 },
+    },
+  },
+} as const satisfies Record<string, { label: string; options: Record<string, Option> }>;
+
+export type PolicyKey = keyof typeof POLICIES;
+export type Policies = { [K in PolicyKey]: keyof (typeof POLICIES)[K]["options"] };
+export const POLICY_KEYS = Object.keys(POLICIES) as PolicyKey[];
+export const DEFAULT_POLICIES: Policies = { wage: "fair", bonus: "none", benefits: "basic", hours: "normal", quality: "standard", salary: "market" };
+
+// Owner pay is a share of the company's sales, never less than this floor for its size.
+const SALARY_FLOOR = { small: { modest: 3_000, market: 15_000, greedy: 150_000 }, mega: { modest: 25_000, market: 400_000, greedy: 8_000_000 } };
 
 export type CompanySize = keyof typeof GAME.company.sizes;
 export const COMPANY_SIZES = Object.keys(GAME.company.sizes) as CompanySize[];
 
-export type Company = {
+export type Company = Policies & {
   name: string;
   size: CompanySize;
   type: CompanyType;
   staff: number;
-  wage: WageLevel;
-  salary: OwnSalary;
   months: number;
   spentCents: number;
   good: number;
   bad: number;
 };
 
-/** What running the company for one month costs (negative means it made money) and the points it adds. */
-export function monthOf(c: Pick<Company, "type" | "staff" | "wage" | "salary"> & { size?: CompanySize }) {
+/** Fills in any policy an older save didn't have. */
+export function withPolicies<T extends Partial<Policies>>(c: T): T & Policies {
+  const out = { ...DEFAULT_POLICIES, ...c } as T & Policies;
+  for (const k of POLICY_KEYS) if (!(out[k] in POLICIES[k].options)) (out as Record<string, string>)[k] = DEFAULT_POLICIES[k];
+  return out;
+}
+
+const opt = <K extends PolicyKey>(k: K, v: Policies[K]) => (POLICIES[k].options as Record<string, Option & Record<string, number | string>>)[v as string];
+
+export type CompanyPlan = Partial<Policies> & { size: CompanySize; type: CompanyType; staff: number };
+
+/** One month of running the company: every cost, the sales, your take-home pay, staff mood and points. */
+export function monthOf(plan: CompanyPlan) {
+  const c = withPolicies(plan);
   const t = COMPANY_TYPES[c.type];
-  const w = WAGES[c.wage];
-  const s = OWN_SALARY[c.salary];
-  // Revenue per person grows a little with good pay (happier staff), but never covers fair pay plus overhead.
-  const productivity = c.wage === "generous" ? 1.15 : c.wage === "low" ? 0.8 : 1;
-  // Your own salary goes back to you, so it only moves your points, not your money.
-  const overhead = GAME.company.overheadPerStaffUsd * GAME.company.sizes[c.size ?? "small"].overheadFactor;
-  const costUsd = c.staff * (w.perMonth + overhead);
-  const revenueUsd = c.staff * t.revenuePerStaff * productivity;
-  const netCents = Math.round((costUsd - revenueUsd) * 100);
-  const good = c.staff * (w.good + t.good) + s.good;
-  const bad = c.staff * (w.bad + t.bad) + s.bad;
-  return { netCents, costCents: Math.round(costUsd * 100), revenueCents: Math.round(revenueUsd * 100), good, bad };
+  const size = GAME.company.sizes[c.size];
+  const n = c.staff;
+
+  const mood = POLICY_KEYS.reduce((m, k) => m + opt(k, c[k]).mood, 0);
+  const moodFactor = Math.max(0.6, Math.min(1.35, 1 + mood * 0.05));
+  const output = (opt("hours", c.hours).output as number) * moodFactor;
+
+  const wage = t.marketWage * (opt("wage", c.wage).share as number) * size.wageFactor;
+  const wages = n * wage;
+  const benefits = wages * (opt("benefits", c.benefits).share as number);
+  const materials = n * (opt("quality", c.quality).materials as number);
+  const overhead = n * GAME.company.overheadPerStaffUsd * size.overheadFactor;
+  const sales = n * t.revenuePerStaff * size.salesFactor * output * (opt("quality", c.quality).price as number);
+
+  const beforeBonus = sales - wages - benefits - materials - overhead;
+  const bonuses = c.bonus === "yearly" ? wages / 12 : c.bonus === "profit" ? Math.max(0, beforeBonus) * 0.15 : 0;
+  const costs = wages + benefits + materials + overhead + bonuses;
+
+  // Your salary is paid out of sales and comes back to you, so it changes mood and points, not your fortune.
+  const salary = Math.max(SALARY_FLOOR[c.size][c.salary], sales * (opt("salary", c.salary).share as number));
+
+  const perStaff = (k: "good" | "bad") =>
+    POLICY_KEYS.filter((key) => key !== "salary").reduce((x, key) => x + (opt(key, c[key])[k] as number), 0) + t[k];
+  const ownerWeight = c.size === "mega" ? 5_000 : 500;
+  const good = n * perStaff("good") + opt("salary", c.salary).good * ownerWeight;
+  const bad = n * perStaff("bad") + opt("salary", c.salary).bad * ownerWeight;
+
+  const cents = (x: number) => Math.round(x * 100);
+  return {
+    mood,
+    moodLabel: mood >= 3 ? "Happy" : mood >= 0 ? "Steady" : mood >= -3 ? "Unhappy" : "Miserable",
+    wagePerStaffCents: cents(wage),
+    wagesCents: cents(wages),
+    benefitsCents: cents(benefits),
+    materialsCents: cents(materials),
+    overheadCents: cents(overhead),
+    bonusesCents: cents(bonuses),
+    costCents: cents(costs),
+    revenueCents: cents(sales),
+    salaryCents: cents(salary),
+    netCents: cents(costs - sales),
+    good,
+    bad,
+  };
 }
 
 // ---------- daily reward ----------

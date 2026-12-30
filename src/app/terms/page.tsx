@@ -89,8 +89,8 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Your own companies:</strong> with an account, you can run one small company and one mega company at a time.
-            Each costs game money to start, which isn&apos;t refunded. You choose its staff, pay and your own salary, and pay to run
-            it month by month.
+            Each costs game money to start, which isn&apos;t refunded. You choose its staff, pay, bonuses, benefits, working hours,
+            product quality and your own salary, and pay to run it month by month. How you treat staff changes how much it sells.
           </li>
           <li>
             <strong>Daily reward:</strong> with an account, you can collect free game money once a day. The amount grows for each

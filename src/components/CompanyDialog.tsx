@@ -4,8 +4,12 @@ import { AnimatePresence, m } from "motion/react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { GAME } from "@/config/game";
-import { COMPANY_TYPES, OWN_SALARY, WAGES, monthOf, type CompanySize, type CompanyType, type OwnSalary, type WageLevel } from "@/lib/conduct";
+import {
+  COMPANY_TYPES, DEFAULT_POLICIES, POLICIES, POLICY_KEYS, monthOf, withPolicies,
+  type CompanySize, type CompanyType, type Policies, type PolicyKey,
+} from "@/lib/conduct";
 import { useGame } from "@/lib/game";
+import { money, type Currency } from "@/lib/format";
 import { CloseButton, Modal } from "./Motion";
 import { Money } from "./Money";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
@@ -72,6 +76,18 @@ function StaffField({ value, max, onChange }: { value: number; max: number; onCh
   );
 }
 
+function Line({ label, cents, cur }: { label: string; cents: number; cur: Currency }) {
+  if (cents <= 0) return null;
+  return (
+    <>
+      <dt className="text-zinc-500">{label}</dt>
+      <dd className="text-right font-semibold tabular-nums">
+        <Money usd={cents / 100} currency={cur} />
+      </dd>
+    </>
+  );
+}
+
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl bg-zinc-50 px-3 py-2 dark:bg-white/5">
@@ -81,6 +97,8 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
+const moneyShort = (usd: number, cur: Currency) => money(usd, cur);
+
 export default function CompanyDialog({ size, onClose }: { size: CompanySize; onClose: () => void }) {
   const { state, runCompany } = useGame();
   const cur = state.currency;
@@ -89,14 +107,14 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
   const [name, setName] = useState("");
   const [type, setType] = useState<CompanyType>(company?.type ?? "tech");
   const [staff, setStaff] = useState(company?.staff ?? Math.min(100, spec.maxStaff));
-  const [wage, setWage] = useState<WageLevel>(company?.wage ?? "fair");
-  const [salary, setSalary] = useState<OwnSalary>(company?.salary ?? "modest");
+  const [policies, setPolicies] = useState<Policies>(() => (company ? withPolicies(company) : DEFAULT_POLICIES));
+  const setPolicy = <K extends PolicyKey>(k: K, v: Policies[K]) => setPolicies((p) => ({ ...p, [k]: v }));
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
 
-  const plan = monthOf({ size, type, staff, wage, salary });
+  const plan = monthOf({ size, type, staff, ...policies });
   const canStart = state.balanceCents >= spec.setupUsd * 100;
-  const changed = company && (company.staff !== staff || company.wage !== wage || company.salary !== salary);
+  const changed = company && (company.staff !== staff || POLICY_KEYS.some((k) => company[k] !== policies[k]));
 
   async function act(run: () => Promise<unknown>, ok: string) {
     setBusy(true);
@@ -111,11 +129,11 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
   }
 
   const create = () =>
-    act(() => runCompany({ action: "create", size, name: name.trim(), type, staff, wage, salary }), `${name.trim()} is open for business`);
-  const save = () => act(() => runCompany({ action: "update", size, staff, wage, salary }), "Changes saved");
+    act(() => runCompany({ action: "create", size, name: name.trim(), type, staff, ...policies }), `${name.trim()} is open for business`);
+  const save = () => act(() => runCompany({ action: "update", size, staff, ...policies }), "Changes saved");
   const run = (months: number) =>
     act(async () => {
-      if (changed) await runCompany({ action: "update", size, staff, wage, salary });
+      if (changed) await runCompany({ action: "update", size, staff, ...policies });
       return runCompany({ action: "run", size, months });
     }, months === 1 ? "Ran your company for a month" : `Ran your company for ${months} months`);
 
@@ -166,16 +184,31 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
         )}
 
         <StaffField value={staff} max={spec.maxStaff} onChange={setStaff} />
-        <Choice label="Staff pay" value={wage} onChange={setWage} options={(Object.keys(WAGES) as WageLevel[]).map((k) => ({ value: k, label: WAGES[k].label }))} />
-        <Choice label="Your own salary" value={salary} onChange={setSalary} options={(Object.keys(OWN_SALARY) as OwnSalary[]).map((k) => ({ value: k, label: OWN_SALARY[k].label }))} />
+        {POLICY_KEYS.map((k) => (
+          <Choice
+            key={k}
+            label={k === "wage" ? `Staff pay · ${moneyShort(plan.wagePerStaffCents / 100, cur)} each a month` : k === "salary" ? `Your own salary · ${moneyShort(plan.salaryCents / 100, cur)} a month` : POLICIES[k].label}
+            value={policies[k] as string}
+            onChange={(v) => setPolicy(k, v as Policies[typeof k])}
+            options={Object.entries(POLICIES[k].options).map(([value, o]) => ({ value, label: o.label }))}
+          />
+        ))}
 
         <div className="rounded-xl ring-1 ring-black/[0.07] dark:ring-white/10">
-          <p className="border-b border-black/[0.06] px-3 py-2 text-xs font-semibold text-zinc-700 dark:border-white/10 dark:text-zinc-300">Each month</p>
+          <div className="flex items-center justify-between border-b border-black/[0.06] px-3 py-2 dark:border-white/10">
+            <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Each month</p>
+            <p className="text-[11px] font-semibold text-zinc-500">{`Staff mood: ${plan.moodLabel}`}</p>
+          </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-3 py-2.5 text-xs">
-            <dt className="text-zinc-500">Pay and running costs</dt>
-            <dd className="text-right font-semibold tabular-nums">
-              <Money usd={plan.costCents / 100} currency={cur} />
-            </dd>
+            {[
+              ["Wages", plan.wagesCents],
+              ["Bonuses", plan.bonusesCents],
+              ["Health and pension", plan.benefitsCents],
+              ["Materials", plan.materialsCents],
+              ["Office and running costs", plan.overheadCents],
+            ].map(([k, v]) => (
+              <Line key={k as string} label={k as string} cents={v as number} cur={cur} />
+            ))}
             <dt className="text-zinc-500">Sales</dt>
             <dd className="text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
               <Money usd={plan.revenueCents / 100} currency={cur} />
@@ -185,6 +218,9 @@ export default function CompanyDialog({ size, onClose }: { size: CompanySize; on
               <Money usd={Math.abs(plan.netCents) / 100} currency={cur} />
             </dd>
           </dl>
+          <p className="border-t border-black/[0.06] px-3 py-2 text-[11px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+            Happier staff sell more. Your salary is paid from sales and comes back to you, but a greedy one upsets staff.
+          </p>
         </div>
       </div>
 

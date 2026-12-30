@@ -1,6 +1,6 @@
 "use client";
 
-import type { Company, CompanySize, CompanyType, OwnSalary, Points, WageLevel } from "./conduct";
+import type { Company, CompanySize, CompanyType, Policies, Points } from "./conduct";
 
 export type PublicUser = { name: string; email: string; adultOk: boolean; needsTerms: boolean; isAdmin: boolean };
 export type PublicPlayer = {
@@ -16,8 +16,8 @@ export type PublicPlayer = {
   daily: { claimedToday: boolean; streak: number; nextStreak: number; rewardUsd: number };
 };
 export type CompanyRequest =
-  | { action: "create"; size: CompanySize; name: string; type: CompanyType; staff: number; wage: WageLevel; salary: OwnSalary }
-  | { action: "update"; size: CompanySize; staff?: number; wage?: WageLevel; salary?: OwnSalary }
+  | ({ action: "create"; size: CompanySize; name: string; type: CompanyType; staff: number } & Policies)
+  | ({ action: "update"; size: CompanySize; staff?: number } & Partial<Policies>)
   | { action: "run"; size: CompanySize; months: number }
   | { action: "close"; size: CompanySize };
 export type VisitorStats = {
