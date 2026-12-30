@@ -14,6 +14,7 @@ export type PublicPlayer = {
   companies: { small: Company | null; mega: Company | null };
   country: Country | null;
   events: GameEvent[];
+  incomeCents: number;
   extraPoints: Points;
   daily: { claimedToday: boolean; streak: number; nextStreak: number; rewardUsd: number };
 };

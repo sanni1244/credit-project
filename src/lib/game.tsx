@@ -17,7 +17,7 @@ import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
 import { api, type CompanyRequest, type CountryRequest, type GameEvent, type PublicPlayer, type PublicUser } from "./api";
 import { conductOf, levelOf, type Points } from "./conduct";
-import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
+import { buyLimit, dayKey, fortuneCents, maxBalanceCents, moneyOf, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
 
 export type { BlockReason };
 
@@ -57,6 +57,7 @@ const freshGame = (): RuleState & Extra => ({
   today: { day: dayKey(), counts: {} },
   signedUp: false,
   adultAllowed: false,
+  incomeCents: 0,
   earnOn: false,
   incomePerHourCents: 0,
   companies: { small: null, mega: null },
@@ -76,12 +77,16 @@ function reducer(s: State, a: Action): State {
       return { ...s, ...a.game };
     case "reset":
       return { ...s, ...freshGame(), signedUp: s.signedUp, adultAllowed: s.adultAllowed };
-    case "guest-event":
+    case "guest-event": {
+      const balanceCents = Math.max(0, Math.min(maxBalanceCents, s.balanceCents + a.event.amountCents));
+      const gained = Math.max(0, balanceCents - s.balanceCents);
       return {
         ...s,
-        balanceCents: Math.max(0, s.balanceCents + a.event.amountCents),
+        balanceCents,
+        incomeCents: (s.incomeCents ?? 0) + gained,
         events: [...s.events, a.event].slice(-GAME.events.maxWaiting),
       };
+    }
     case "event-read":
       return { ...s, events: s.events.filter((e) => e.at !== a.at) };
     case "currency":
@@ -114,6 +119,7 @@ function reducer(s: State, a: Action): State {
 
 const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState & Extra> => ({
   balanceCents: p.balanceCents,
+  incomeCents: p.incomeCents ?? Math.max(0, p.balanceCents - fortuneCents),
   owned: p.owned,
   today: p.today,
   signedUp: true,
@@ -138,7 +144,11 @@ type Pending = { buy: number; sell: number };
 type GameApi = {
   state: State;
   balance: number;
+  /** Money spent so far, everything you've had (fortune plus income), money that came in, and the spent share. */
   spent: number;
+  total: number;
+  income: number;
+  spentShare: number;
   user: PublicUser | null;
   dbReady: boolean;
   ready: boolean;
@@ -204,13 +214,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
           setUser(res.user);
           dispatch({ type: "load", game: fromServer(res.player, res.user) });
         } else if (guest.balanceCents) {
-          const { balanceCents, owned, today } = guest;
-          dispatch({ type: "load", game: { balanceCents, owned, today, signedUp: false, adultAllowed: false } });
+          const { balanceCents, owned, today, incomeCents } = guest;
+          dispatch({ type: "load", game: { balanceCents, owned, today, incomeCents, signedUp: false, adultAllowed: false } });
         }
       })
       .catch(() => {
-        const { balanceCents, owned, today } = guest;
-        if (live && balanceCents) dispatch({ type: "load", game: { balanceCents, owned, today, signedUp: false } });
+        const { balanceCents, owned, today, incomeCents } = guest;
+        if (live && balanceCents) dispatch({ type: "load", game: { balanceCents, owned, today, incomeCents, signedUp: false } });
       })
       .finally(() => live && setLoaded(true));
     return () => {
@@ -222,8 +232,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!loaded) return;
     localStorage.setItem(PREFS_KEY, JSON.stringify({ currency: state.currency, step: state.step }));
     if (!user) {
-      const { balanceCents, owned, today } = state;
-      localStorage.setItem(GUEST_KEY, JSON.stringify({ balanceCents, owned, today }));
+      const { balanceCents, owned, today, incomeCents } = state;
+      localStorage.setItem(GUEST_KEY, JSON.stringify({ balanceCents, owned, today, incomeCents }));
     }
   }, [state, user, loaded]);
 
@@ -453,11 +463,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "load", game: freshGame() });
   }, []);
 
+  const money = useMemo(() => moneyOf(state), [state]);
   const value = useMemo<GameApi>(
     () => ({
       state,
       balance: state.balanceCents / 100,
-      spent: (fortuneCents - state.balanceCents) / 100,
+      spent: money.spentCents / 100,
+      total: money.totalCents / 100,
+      income: money.incomeCents / 100,
+      spentShare: money.share,
       user,
       dbReady,
       ready: loaded,
@@ -478,7 +492,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       logout,
       dispatch,
     }),
-    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, runCountry, readEvent, limitFor, buy, sell, reset, signedIn, logout],
+    [state, money, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, runCountry, readEvent, limitFor, buy, sell, reset, signedIn, logout],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

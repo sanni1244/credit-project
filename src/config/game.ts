@@ -11,6 +11,9 @@ export const GAME = {
   // Items priced above this can't be bought for now (big companies, countries, planets).
   maxBuyPriceUsd: 50_000_000_000,
 
+  // Most game money a player can hold, so sums stay exact (whole cents well inside safe integers).
+  maxBalanceUsd: 10_000_000_000_000,
+
   // Largest quantity one buy or sell request can ask for.
   maxQtyPerRequest: 1_000_000,
 

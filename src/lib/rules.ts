@@ -28,6 +28,8 @@ export type RuleState = {
   notoriety?: number;
   /** Saint level (0 to 10). */
   saint?: number;
+  /** All the money that came in on top of the starting fortune (earning, rewards, events, profits). */
+  incomeCents?: number;
 };
 
 export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -37,6 +39,17 @@ export const sellCents = (item: Pick<RuleItem, "p" | "e">) =>
   item.e ? Math.floor(priceCents(item) * GAME.earning.sellBackShare) : priceCents(item);
 export const fortuneCents = Math.round(GAME.fortuneUsd * 100);
 export const gateCents = Math.round(GAME.signupGateUsd * 100);
+export const maxBalanceCents = Math.round(GAME.maxBalanceUsd * 100);
+
+/**
+ * Money math in one place. Everything you've had = the fortune plus all money that came in since.
+ * Spent = everything you've had minus what's left, so it can't pass 100% when money comes in later.
+ */
+export function moneyOf(s: { balanceCents: number; incomeCents?: number }) {
+  const totalCents = fortuneCents + Math.max(0, s.incomeCents ?? 0);
+  const spentCents = Math.max(0, totalCents - s.balanceCents);
+  return { totalCents, spentCents, incomeCents: totalCents - fortuneCents, share: totalCents > 0 ? spentCents / totalCents : 0 };
+}
 
 /** How many of `item` can be bought now (up to `want`), and why not more. */
 export function buyLimit(
@@ -76,7 +89,7 @@ export function buyLimit(
   }
   if (cost > 0) cap(Math.floor(s.balanceCents / cost), "funds");
   if (!s.signedUp && cost > 0) {
-    const room = gateCents - (fortuneCents - s.balanceCents);
+    const room = gateCents - moneyOf(s).spentCents;
     cap(Math.floor(room / cost), "signup-gate");
   }
   return { qty, reason: qty < want ? reason : undefined };

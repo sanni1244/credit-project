@@ -1,7 +1,7 @@
 import "server-only";
 import { ObjectId, type Db } from "mongodb";
 import { GAME } from "@/config/game";
-import { buyLimit, dayKey, fortuneCents, gateCents, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
+import { buyLimit, dayKey, fortuneCents, gateCents, maxBalanceCents, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
 import {
   conductOf, countryMonthOf, dailyState, incomePerHourCents, levelOf, monthOf, withCountryPolicies, withPolicies,
   type Company, type CompanySize, type CompanyType, type Country, type CountryPolicies, type Daily, type Policies, type Points,
@@ -26,6 +26,8 @@ export type PlayerDoc = {
   companies?: Partial<Record<CompanySize, Company | null>>;
   company?: Company | null;
   daily?: Daily;
+  /** All money that came in on top of the fortune: earning, rewards, good events and profits. */
+  incomeCents?: number;
   /** When the next random event can happen (ms), and events waiting to be shown. */
   nextEventAt?: number;
   events?: GameEvent[];
@@ -59,6 +61,7 @@ export const publicPlayer = (p: PlayerDoc) => ({
   companies: companiesOf(p),
   country: p.country ? withCountryPolicies(p.country) : null,
   events: p.events ?? [],
+  incomeCents: incomeOf(p),
   extraPoints: extraPointsOf(p),
   daily: dailyState(p.daily, dayKey()),
 });
@@ -79,7 +82,17 @@ export function extraPointsOf(p: Pick<PlayerDoc, "companies" | "company" | "coun
   };
 }
 
-const MAX_BALANCE_CENTS = fortuneCents * 100;
+const MAX_BALANCE_CENTS = maxBalanceCents;
+
+/** Income so far; older saves didn't count it, so anything above the fortune counts as income. */
+const incomeOf = (p: Pick<PlayerDoc, "incomeCents" | "balanceCents">) => p.incomeCents ?? Math.max(0, p.balanceCents - fortuneCents);
+
+/** Adds money that came in (capped at the most anyone can hold) and counts it as income. */
+function credit<T extends Pick<PlayerDoc, "incomeCents" | "balanceCents">>(p: T, cents: number): T {
+  if (cents <= 0) return { ...p, balanceCents: Math.max(0, p.balanceCents + cents) };
+  const balanceCents = Math.min(MAX_BALANCE_CENTS, p.balanceCents + cents);
+  return { ...p, balanceCents, incomeCents: incomeOf(p) + (balanceCents - p.balanceCents) };
+}
 
 /** Pays in income earned since the last change, if the switch is on (capped for time away). */
 function settleIncome(p: PlayerDoc, now = new Date()): PlayerDoc {
@@ -87,7 +100,7 @@ function settleIncome(p: PlayerDoc, now = new Date()): PlayerDoc {
   const since = p.earnSince ? p.earnSince.getTime() : now.getTime();
   const hours = Math.min(GAME.earning.maxOfflineHours, Math.max(0, (now.getTime() - since) / 3_600_000));
   const paid = Math.floor(p.incomeRate * hours);
-  return { ...p, balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents + paid), earnSince: now };
+  return { ...credit(p, paid), earnSince: now };
 }
 
 const MONTH_MS = GAME.company.secondsPerMonth * 1000;
@@ -95,7 +108,7 @@ const MONTH_MS = GAME.company.secondsPerMonth * 1000;
 /** Runs every open company for the months that passed in real time, paid from (or into) the balance. */
 function settleCompanies(p: PlayerDoc, now = Date.now()): PlayerDoc {
   const companies = companiesOf(p);
-  let balanceCents = p.balanceCents;
+  let acc: Pick<PlayerDoc, "incomeCents" | "balanceCents"> = { balanceCents: p.balanceCents, incomeCents: incomeOf(p) };
   const maxMonths = Math.floor((GAME.company.maxAwayHours * 3_600_000) / MONTH_MS);
   for (const size of ["small", "mega"] as const) {
     const c = companies[size];
@@ -110,14 +123,14 @@ function settleCompanies(p: PlayerDoc, now = Date.now()): PlayerDoc {
     let months = Math.min(elapsed, maxMonths);
     let outOfMoney = false;
     if (m.netCents > 0) {
-      const affordable = Math.floor(balanceCents / m.netCents);
+      const affordable = Math.floor(acc.balanceCents / m.netCents);
       if (affordable < months) {
         months = affordable;
         outOfMoney = true;
       }
     }
     const net = m.netCents * months;
-    balanceCents = Math.min(MAX_BALANCE_CENTS, balanceCents - net);
+    acc = credit(acc, -net);
     companies[size] = {
       ...c,
       months: c.months + months,
@@ -128,7 +141,7 @@ function settleCompanies(p: PlayerDoc, now = Date.now()): PlayerDoc {
       ...(outOfMoney ? { paused: true, outOfMoney: true } : {}),
     };
   }
-  return { ...p, balanceCents, companies, company: null };
+  return { ...p, ...acc, companies, company: null };
 }
 
 /** Runs the player's country for the months that passed, the same way as companies. */
@@ -151,8 +164,7 @@ function settleCountry(p: PlayerDoc, now = Date.now()): PlayerDoc {
   }
   const net = m.netCents * months;
   return {
-    ...p,
-    balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents - net),
+    ...credit(p, -net),
     country: {
       ...c,
       months: c.months + months,
@@ -183,11 +195,7 @@ function maybeEvent(p: PlayerDoc, items: Map<number, import("@/lib/catalogue-typ
     incomePerHourCents: p.earnOn ? p.incomeRate : 0,
   });
   if (!ev) return next;
-  return {
-    ...next,
-    balanceCents: Math.max(0, Math.min(MAX_BALANCE_CENTS, p.balanceCents + ev.amountCents)),
-    events: [...waiting, ev],
-  };
+  return { ...credit(next, ev.amountCents), events: [...waiting, ev] };
 }
 
 /** Marks an event as read. */
@@ -205,7 +213,7 @@ export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
 }
 
 type Changed = {
-  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "country" | "pastPoints" | "daily" | "events">>;
+  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "country" | "pastPoints" | "daily" | "events" | "incomeCents">>;
   result: unknown;
 };
 type Change = (p: PlayerDoc) => Changed | Promise<Changed>;
@@ -231,6 +239,7 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
       country: p.country ?? null,
       events: p.events ?? [],
       nextEventAt: p.nextEventAt,
+      incomeCents: incomeOf(p),
       ...next,
       incomeRate: incomePerHourCents(owned, items),
       updatedAt: new Date(),
@@ -326,6 +335,7 @@ function publicPlayerFresh() {
     companies: { small: null, mega: null },
     country: null,
     events: [],
+    incomeCents: 0,
     pastPoints: { good: 0, bad: 0 },
   };
 }
@@ -448,7 +458,7 @@ export function claimDaily(db: Db, userId: ObjectId) {
     if (d.claimedToday) throw new HttpError(409, "claimed", "You've already had today's reward. Come back tomorrow.");
     const cents = Math.round(d.rewardUsd * 100);
     return {
-      next: { daily: { last: today, streak: d.nextStreak }, balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents + cents) },
+      next: { daily: { last: today, streak: d.nextStreak }, ...credit(p, cents) },
       result: { rewardCents: cents, streak: d.nextStreak },
     };
   });

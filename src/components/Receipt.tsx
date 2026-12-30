@@ -3,9 +3,8 @@
 import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { GAME } from "@/config/game";
 import { itemStore, useItemStoreVersion } from "@/lib/catalogue";
-import { money, type Currency } from "@/lib/format";
+import { money, percent, type Currency } from "@/lib/format";
 import type { Item } from "@/lib/catalogue-types";
 import { useHold } from "@/lib/use-hold";
 import { CategoryIcon } from "./CategoryIcon";
@@ -16,7 +15,7 @@ import { Skeleton } from "./Skeleton";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 export default function Receipt({ onClose }: { onClose: () => void }) {
-  const { state, spent, reset } = useGame();
+  const { state, spent, income, total, spentShare, reset } = useGame();
   const [confirming, setConfirming] = useState(false);
   useItemStoreVersion();
   const entries = Object.entries(state.owned);
@@ -25,7 +24,7 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
     .map(([id, qty]) => ({ item: itemStore.get(Number(id))!, qty }))
     .filter((l) => l.item)
     .sort((a, b) => b.item.p * b.qty - a.item.p * a.qty);
-  const pct = Math.max(0, Math.min(100, (spent / GAME.fortuneUsd) * 100));
+  const pct = spentShare * 100;
   const units = lines.reduce((n, l) => n + l.qty, 0);
 
   return (
@@ -47,7 +46,7 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
           <m.div className="h-full rounded-full bg-amber-300" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 22 }} />
         </div>
         <p className="relative mt-2 flex justify-between text-xs text-emerald-100">
-          <span>{`${pct < 0.01 && pct > 0 ? "<0.01" : pct.toFixed(pct < 10 ? 2 : 1)}% of the fortune`}</span>
+          <span>{income >= 0.5 ? `${percent(spentShare)} of the ${money(total, state.currency)} you've had` : `${percent(spentShare)} of the fortune`}</span>
           <span>{`${lines.length.toLocaleString()} ${lines.length === 1 ? "item" : "items"}, ${units.toLocaleString()} bought`}</span>
         </p>
       </div>

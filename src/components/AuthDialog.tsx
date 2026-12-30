@@ -13,12 +13,13 @@ import { Money } from "./Money";
 import { AnimatePresence, m } from "motion/react";
 import { Eye, EyeOff, Lock, LogOut, Mail, ShieldCheck, User } from "lucide-react";
 import { GAME } from "@/config/game";
+import { percent } from "@/lib/format";
 import { SAINT_TITLES, VILLAIN_TITLES } from "@/lib/conduct";
 
 type Mode = "signup" | "login";
 
 export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode; onClose: () => void }) {
-  const { user, dbReady, signedIn, logout, state, balance, spent, conduct } = useGame();
+  const { user, dbReady, signedIn, logout, state, balance, spentShare, conduct } = useGame();
   const [showPw, setShowPw] = useState(false);
   const [pw, setPw] = useState("");
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -120,7 +121,7 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
             <div className="rounded-2xl bg-zinc-50 p-3 dark:bg-white/5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Spent</p>
               <p className="mt-0.5 text-lg font-bold">
-                {`${((spent / GAME.fortuneUsd) * 100).toFixed(1)}%`}
+                {percent(spentShare)}
                 <span className="ml-1 text-xs font-medium text-zinc-500">{`· ${items.toLocaleString()} items`}</span>
               </p>
             </div>

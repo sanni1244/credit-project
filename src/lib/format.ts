@@ -3,6 +3,7 @@ import { GAME } from "@/config/game";
 export type Currency = "USD" | "NGN";
 
 const UNITS: [size: number, short: string, word: string][] = [
+  [1e15, "Qa", "quadrillion"],
   [1e12, "T", "trillion"],
   [1e9, "B", "billion"],
   [1e6, "M", "million"],
@@ -46,6 +47,16 @@ export function money(usd: number, currency: Currency = "USD", compact = true): 
 export function moneyWords(usd: number, currency: Currency = "USD"): string {
   const p = moneyParts(usd, currency, "words");
   return `${p.neg ? "-" : ""}${p.symbol}${p.number}${p.unit ? ` ${p.unit}` : ""}`;
+}
+
+/** A spent share as a percentage that never rounds a partial spend up to 100% or down to 0%. */
+export function percent(share: number): string {
+  const pct = share * 100;
+  if (pct <= 0) return "0%";
+  if (pct >= 100) return "100%";
+  if (pct < 0.1) return "<0.1%";
+  if (pct > 99.9) return ">99.9%";
+  return `${pct.toFixed(1)}%`;
 }
 
 export function moneyFull(usd: number, currency: Currency = "USD"): string {

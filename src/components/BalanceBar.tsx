@@ -2,8 +2,7 @@
 
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { GAME } from "@/config/game";
-import { moneyParts, moneyWords } from "@/lib/format";
+import { moneyParts, moneyWords, percent } from "@/lib/format";
 import { useGame } from "@/lib/game";
 import { AnimatedNumber } from "./Motion";
 import { Money } from "./Money";
@@ -45,8 +44,8 @@ function Segmented<T extends string | number>({
 }
 
 export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; onAccount: () => void }) {
-  const { state, balance, spent, user, ready, syncing, dispatch } = useGame();
-  const pct = Math.max(0, Math.min(100, (spent / GAME.fortuneUsd) * 100));
+  const { state, balance, spent, income, spentShare, user, ready, syncing, dispatch } = useGame();
+  const pct = spentShare * 100;
   const owned = Object.keys(state.owned).length;
   const cur = state.currency;
   const bar = useRef<HTMLElement>(null);
@@ -137,18 +136,15 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
                 <m.div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-yellow-200" initial={false} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 140, damping: 26 }} />
               </div>
               <p className="shrink-0 text-[11px] text-emerald-100">
-                {spent >= 0 ? (
-                  <>
-                    <span className="sr-only">Spent </span>
-                    <Money usd={spent} currency={cur} className="font-semibold text-amber-200" />
-                    <span>{` · ${pct < 0.1 && pct > 0 ? "<0.1" : pct.toFixed(1)}%`}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Earned </span>
-                    <Money usd={-spent} currency={cur} className="font-semibold text-amber-200" />
-                    <span> more than you started with</span>
-                  </>
+                <span className="sr-only">Spent </span>
+                <Money usd={spent} currency={cur} className="font-semibold text-amber-200" />
+                <span>{` · ${percent(spentShare)}`}</span>
+                {income >= 0.5 && (
+                  <span className="ml-1.5 hidden text-emerald-200/90 sm:inline">
+                    <span>· +</span>
+                    <Money usd={income} currency={cur} />
+                    <span> earned</span>
+                  </span>
                 )}
               </p>
             </div>
