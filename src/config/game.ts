@@ -54,6 +54,12 @@ export const GAME = {
     },
   },
 
+  // Running a country you own. Needs the Presidency item. One country at a time, in real time like companies.
+  country: {
+    category: "Countries (estimate)",
+    presidencyItem: "Buy the Presidency (satire)",
+  },
+
   // Daily reward for signed-in players, by streak day (day 7 and later pay the last amount).
   // Missing a day starts the streak again. Days follow UTC, like the daily buying limits.
   dailyRewardUsd: [100_000_000, 250_000_000, 500_000_000, 1_000_000_000, 2_000_000_000, 3_500_000_000, 5_000_000_000],

@@ -198,6 +198,110 @@ export function monthOf(plan: CompanyPlan) {
   };
 }
 
+// ---------- running a country ----------
+// A country's price is one year of its GDP, so a game month is a twelfth of that.
+
+export const COUNTRY_POLICIES = {
+  tax: {
+    label: "Taxes",
+    options: {
+      low: { label: "Low", share: 0.1, mood: 2, good: 0, bad: 0 },
+      medium: { label: "Medium", share: 0.14, mood: 0, good: 0, bad: 0 },
+      high: { label: "High", share: 0.25, mood: -2, good: 0, bad: 0 },
+    },
+  },
+  services: {
+    label: "Schools and hospitals",
+    options: {
+      basic: { label: "Basic", share: 0.06, mood: -1, good: 0, bad: 1 },
+      good: { label: "Good", share: 0.13, mood: 1, good: 1, bad: 0 },
+      excellent: { label: "Excellent", share: 0.2, mood: 2, good: 2, bad: 0 },
+    },
+  },
+  army: {
+    label: "Army",
+    options: {
+      small: { label: "Small", share: 0.01, mood: 0, good: 0, bad: 0 },
+      normal: { label: "Normal", share: 0.02, mood: 0, good: 0, bad: 0 },
+      huge: { label: "Huge", share: 0.05, mood: -1, good: 0, bad: 2 },
+    },
+  },
+  freedom: {
+    label: "Freedom",
+    options: {
+      free: { label: "Free", collect: 1, mood: 2, good: 2, bad: 0 },
+      controlled: { label: "Controlled", collect: 1.05, mood: 0, good: 0, bad: 0 },
+      iron: { label: "Iron fist", collect: 1.15, mood: -3, good: 0, bad: 3 },
+    },
+  },
+  cut: {
+    label: "Your cut",
+    options: {
+      honest: { label: "Honest", share: 0, mood: 1, good: 1, bad: 0 },
+      skim: { label: "Skim a little", share: 0.01, mood: -1, good: 0, bad: 2 },
+      loot: { label: "Loot it", share: 0.05, mood: -3, good: 0, bad: 4 },
+    },
+  },
+} as const satisfies Record<string, { label: string; options: Record<string, Option> }>;
+
+export type CountryPolicyKey = keyof typeof COUNTRY_POLICIES;
+export type CountryPolicies = { [K in CountryPolicyKey]: keyof (typeof COUNTRY_POLICIES)[K]["options"] };
+export const COUNTRY_POLICY_KEYS = Object.keys(COUNTRY_POLICIES) as CountryPolicyKey[];
+export const DEFAULT_COUNTRY: CountryPolicies = { tax: "medium", services: "good", army: "normal", freedom: "controlled", cut: "honest" };
+
+export type Country = CountryPolicies & {
+  itemId: number;
+  name: string;
+  gdpUsd: number;
+  months: number;
+  spentCents: number;
+  cutCents: number;
+  good: number;
+  bad: number;
+  since?: number;
+  paused?: boolean;
+  outOfMoney?: boolean;
+};
+
+export function withCountryPolicies<T extends Partial<CountryPolicies>>(c: T): T & CountryPolicies {
+  const out = { ...DEFAULT_COUNTRY, ...c } as T & CountryPolicies;
+  for (const k of COUNTRY_POLICY_KEYS) if (!(out[k] in COUNTRY_POLICIES[k].options)) (out as Record<string, string>)[k] = DEFAULT_COUNTRY[k];
+  return out;
+}
+
+const copt = <K extends CountryPolicyKey>(k: K, v: CountryPolicies[K]) =>
+  (COUNTRY_POLICIES[k].options as Record<string, Option & Record<string, number | string>>)[v as string];
+
+/** One month of running a country: what the government collects and spends, your cut, the mood and points. */
+export function countryMonthOf(plan: Partial<CountryPolicies> & { gdpUsd: number }) {
+  const c = withCountryPolicies(plan);
+  const gdp = plan.gdpUsd / 12;
+  const mood = COUNTRY_POLICY_KEYS.reduce((m, k) => m + copt(k, c[k]).mood, 0);
+  // Happy people pay their taxes; protests cut what the government can collect by half.
+  const protests = mood <= -6 ? 0.5 : 1;
+  const collect = Math.max(0.7, Math.min(1.2, 1 + mood * 0.03)) * (copt("freedom", c.freedom).collect as number) * protests;
+  const taxes = gdp * (copt("tax", c.tax).share as number) * collect;
+  const services = gdp * (copt("services", c.services).share as number);
+  const army = gdp * (copt("army", c.army).share as number);
+  const cut = gdp * (copt("cut", c.cut).share as number);
+  // The government's shortfall is paid from your fortune and any surplus comes to you; your cut always comes to you.
+  const net = services + army - taxes - cut;
+  const weight = gdp / 100_000;
+  const pts = (k: "good" | "bad") => COUNTRY_POLICY_KEYS.reduce((x, key) => x + (copt(key, c[key])[k] as number), 0) * weight;
+  const cents = (x: number) => Math.round(x * 100);
+  return {
+    mood,
+    moodLabel: mood >= 4 ? "Happy" : mood >= 0 ? "Calm" : mood >= -4 ? "Angry" : "Protests in the streets",
+    taxesCents: cents(taxes),
+    servicesCents: cents(services),
+    armyCents: cents(army),
+    cutCents: cents(cut),
+    netCents: cents(net),
+    good: pts("good"),
+    bad: pts("bad"),
+  };
+}
+
 // ---------- daily reward ----------
 
 export type Daily = { last: string; streak: number };

@@ -3,8 +3,8 @@ import { ObjectId, type Db } from "mongodb";
 import { GAME } from "@/config/game";
 import { buyLimit, dayKey, fortuneCents, gateCents, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
 import {
-  conductOf, dailyState, incomePerHourCents, levelOf, monthOf, withPolicies,
-  type Company, type CompanySize, type CompanyType, type Daily, type Policies, type Points,
+  conductOf, countryMonthOf, dailyState, incomePerHourCents, levelOf, monthOf, withCountryPolicies, withPolicies,
+  type Company, type CompanySize, type CompanyType, type Country, type CountryPolicies, type Daily, type Policies, type Points,
 } from "@/lib/conduct";
 import { getItems } from "./catalogue";
 import { HttpError } from "./http";
@@ -25,7 +25,9 @@ export type PlayerDoc = {
   companies?: Partial<Record<CompanySize, Company | null>>;
   company?: Company | null;
   daily?: Daily;
-  /** Points kept from companies the player closed. */
+  /** The country the player is running, if any. */
+  country?: Country | null;
+  /** Points kept from companies and countries the player closed. */
   pastPoints?: Points;
   createdAt: Date;
   updatedAt: Date;
@@ -51,6 +53,7 @@ export const publicPlayer = (p: PlayerDoc) => ({
   earnOn: Boolean(p.earnOn),
   incomePerHourCents: p.incomeRate ?? 0,
   companies: companiesOf(p),
+  country: p.country ? withCountryPolicies(p.country) : null,
   extraPoints: extraPointsOf(p),
   daily: dailyState(p.daily, dayKey()),
 });
@@ -62,9 +65,9 @@ export function companiesOf(p: Pick<PlayerDoc, "companies" | "company">): { smal
 }
 
 /** Points that don't come from owned items: closed companies plus the open ones. */
-export function extraPointsOf(p: Pick<PlayerDoc, "companies" | "company" | "pastPoints">): Points {
+export function extraPointsOf(p: Pick<PlayerDoc, "companies" | "company" | "country" | "pastPoints">): Points {
   const c = companiesOf(p);
-  const open = [c.small, c.mega];
+  const open = [c.small, c.mega, p.country ?? null];
   return {
     good: (p.pastPoints?.good ?? 0) + open.reduce((n, x) => n + (x?.good ?? 0), 0),
     bad: (p.pastPoints?.bad ?? 0) + open.reduce((n, x) => n + (x?.bad ?? 0), 0),
@@ -123,6 +126,41 @@ function settleCompanies(p: PlayerDoc, now = Date.now()): PlayerDoc {
   return { ...p, balanceCents, companies, company: null };
 }
 
+/** Runs the player's country for the months that passed, the same way as companies. */
+function settleCountry(p: PlayerDoc, now = Date.now()): PlayerDoc {
+  const c = p.country;
+  if (!c || c.paused) return p;
+  const since = c.since ?? now;
+  const elapsed = Math.floor((now - since) / MONTH_MS);
+  if (elapsed <= 0) return c.since === undefined ? { ...p, country: { ...c, since } } : p;
+  const maxMonths = Math.floor((GAME.company.maxAwayHours * 3_600_000) / MONTH_MS);
+  const m = countryMonthOf(c);
+  let months = Math.min(elapsed, maxMonths);
+  let outOfMoney = false;
+  if (m.netCents > 0) {
+    const affordable = Math.floor(p.balanceCents / m.netCents);
+    if (affordable < months) {
+      months = affordable;
+      outOfMoney = true;
+    }
+  }
+  const net = m.netCents * months;
+  return {
+    ...p,
+    balanceCents: Math.min(MAX_BALANCE_CENTS, p.balanceCents - net),
+    country: {
+      ...c,
+      months: c.months + months,
+      spentCents: c.spentCents + net,
+      cutCents: c.cutCents + m.cutCents * months,
+      good: c.good + m.good * months,
+      bad: c.bad + m.bad * months,
+      since: outOfMoney || elapsed > maxMonths ? now : since + months * MONTH_MS,
+      ...(outOfMoney ? { paused: true, outOfMoney: true } : {}),
+    },
+  };
+}
+
 export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
   const col = db.collection<PlayerDoc>("players");
   const found = await col.findOne({ _id: userId });
@@ -133,7 +171,7 @@ export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
 }
 
 type Changed = {
-  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "pastPoints" | "daily">>;
+  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "country" | "pastPoints" | "daily">>;
   result: unknown;
 };
 type Change = (p: PlayerDoc) => Changed | Promise<Changed>;
@@ -146,7 +184,7 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
   const col = db.collection<PlayerDoc>("players");
   for (let attempt = 0; attempt < 5; attempt++) {
     const p0 = await loadPlayer(db, userId);
-    const p = settleCompanies(settleIncome(p0));
+    const p = settleCountry(settleCompanies(settleIncome(p0)));
     const { next, result } = await change(p);
     const owned = next.owned ?? p.owned;
     const items = await getItems(Object.keys(owned).map(Number));
@@ -155,6 +193,7 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
       earnSince: p.earnSince,
       companies: companiesOf(p),
       company: null,
+      country: p.country ?? null,
       ...next,
       incomeRate: incomePerHourCents(owned, items),
       updatedAt: new Date(),
@@ -189,6 +228,7 @@ export async function trade(
     let qty: number;
     let reason: BlockReason | undefined;
     let balanceCents = p.balanceCents;
+    let closedCountry = false;
     const owned = { ...p.owned };
     const counts = { ...today.counts };
 
@@ -210,12 +250,18 @@ export async function trade(
     } else {
       qty = Math.min(have, want);
       balanceCents += sellCents(item) * qty;
+      if (p.country && p.country.itemId === item.i && have - qty <= 0) closedCountry = true;
       if (have - qty > 0) owned[key] = have - qty;
       else delete owned[key];
     }
     if (balanceCents < 0 || balanceCents > MAX_BALANCE_CENTS) throw new HttpError(409, "bad_balance");
     return {
-      next: { balanceCents, owned, today: { day: today.day, counts } },
+      next: {
+        balanceCents,
+        owned,
+        today: { day: today.day, counts },
+        ...(closedCountry && p.country ? { country: null, pastPoints: addPoints(p.pastPoints, p.country) } : {}),
+      },
       result: { qty, reason },
     };
   });
@@ -241,6 +287,7 @@ function publicPlayerFresh() {
     today: { day: dayKey(), counts: {} },
     earnOn: false,
     companies: { small: null, mega: null },
+    country: null,
     pastPoints: { good: 0, bad: 0 },
   };
 }
@@ -298,6 +345,60 @@ export function companyAction(db: Db, userId: ObjectId, a: CompanyAction) {
     }
     const past = p.pastPoints ?? { good: 0, bad: 0 };
     return { next: { companies: put(null), pastPoints: { good: past.good + c.good, bad: past.bad + c.bad } }, result: null };
+  });
+}
+
+const addPoints = (past: Points | undefined, x: Points): Points => ({ good: (past?.good ?? 0) + x.good, bad: (past?.bad ?? 0) + x.bad });
+
+export type CountryAction =
+  | ({ action: "start"; itemId: number } & Partial<CountryPolicies>)
+  | ({ action: "update" } & Partial<CountryPolicies>)
+  | { action: "pause" }
+  | { action: "resume" }
+  | { action: "stop" };
+
+/** Start, change, pause or stop running a country you own. Needs the Presidency item. */
+export function countryAction(db: Db, userId: ObjectId, a: CountryAction) {
+  return mutate(db, userId, async (p) => {
+    const c = p.country ?? null;
+    if (a.action === "start") {
+      if (c) throw new HttpError(409, "has_country", "You already run a country. Stop running it first.");
+      const items = await getItems([a.itemId, ...Object.keys(p.owned).map(Number)]);
+      const item = items.get(a.itemId);
+      if (!item || item.category !== GAME.country.category) throw new HttpError(400, "not_country", "That isn't a country.");
+      if (!(p.owned[String(a.itemId)] > 0)) throw new HttpError(400, "not_owned", "Buy the country first.");
+      const president = Object.keys(p.owned).some((id) => p.owned[id] > 0 && items.get(Number(id))?.n === GAME.country.presidencyItem);
+      if (!president) throw new HttpError(400, "not_president", "You need the Presidency to run a country.");
+      const { action: _a, itemId: _i, ...policies } = a;
+      void _a;
+      void _i;
+      const country: Country = withCountryPolicies({
+        ...policies,
+        itemId: item.i,
+        name: item.n.replace(/^Buy /, ""),
+        gdpUsd: item.p,
+        months: 0,
+        spentCents: 0,
+        cutCents: 0,
+        good: 0,
+        bad: 0,
+        since: Date.now(),
+      });
+      return { next: { country }, result: null };
+    }
+    if (!c) throw new HttpError(404, "no_country", "You aren't running a country.");
+    if (a.action === "update") {
+      const { action: _a, ...changes } = a;
+      void _a;
+      const defined = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+      return { next: { country: withCountryPolicies({ ...c, ...defined }) }, result: null };
+    }
+    if (a.action === "pause" || a.action === "resume") {
+      const running = a.action === "resume";
+      if (running && countryMonthOf(c).netCents > p.balanceCents) throw new HttpError(400, "funds", "Not enough money to run the country for a month.");
+      return { next: { country: { ...c, paused: !running, outOfMoney: false, since: Date.now() } }, result: null };
+    }
+    return { next: { country: null, pastPoints: addPoints(p.pastPoints, c) }, result: null };
   });
 }
 

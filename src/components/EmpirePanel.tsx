@@ -32,7 +32,7 @@ function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
 const label = "text-[11px] font-semibold uppercase tracking-[0.14em]";
 const smallBtn = "h-8 rounded-lg px-3 text-xs font-semibold transition-colors disabled:opacity-50";
 
-export function EmpirePanel({ onCompany, onSignUp }: { onCompany: (size: CompanySize) => void; onSignUp: () => void }) {
+export function EmpirePanel({ onCompany, onCountry, onSignUp }: { onCompany: (size: CompanySize) => void; onCountry: () => void; onSignUp: () => void }) {
   const { state, user, setEarning, claimDaily, ready } = useGame();
   const [claiming, setClaiming] = useState(false);
   const cur = state.currency;
@@ -60,7 +60,7 @@ export function EmpirePanel({ onCompany, onSignUp }: { onCompany: (size: Company
 
   return (
     <section aria-label="Earning, rewards and companies" className="mx-auto max-w-6xl px-4 pt-4">
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card-tile">
           <p className={`${label} text-amber-700 dark:text-amber-300`}>Daily reward</p>
           {!user ? (
@@ -135,6 +135,28 @@ export function EmpirePanel({ onCompany, onSignUp }: { onCompany: (size: Company
                 );
               })}
             </ul>
+          )}
+        </div>
+
+        <div className="card-tile">
+          <p className={`${label} text-sky-700 dark:text-sky-300`}>Your country</p>
+          {!user ? (
+            <SignUpNote text="Sign up to run a country you own." onSignUp={onSignUp} />
+          ) : state.country ? (
+            <>
+              <p className="mt-1 truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">{state.country.name}</p>
+              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{`${state.country.months.toLocaleString()} months · ${state.country.paused ? "paused" : "running"}`}</p>
+              <button type="button" onClick={onCountry} className={`${smallBtn} mt-2 w-full bg-zinc-100 text-zinc-800 hover:bg-zinc-200 dark:bg-white/10 dark:text-zinc-100`}>
+                Manage
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">Own the Presidency and a country, then set its taxes and run it.</p>
+              <button type="button" onClick={onCountry} className={`${smallBtn} mt-2 w-full bg-sky-600 text-white hover:bg-sky-500`}>
+                Run a country
+              </button>
+            </>
           )}
         </div>
       </div>

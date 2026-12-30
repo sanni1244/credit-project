@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>If you make an account:</strong> your email, display name, a scrambled (hashed) form of your password, your game
-            save (what you own, whether earning is on, your companies&apos; names and settings, and your daily reward streak), when you confirmed your age, and which version of the Terms you accepted. We never store your actual password.
+            save (what you own, whether earning is on, your companies&apos; and country&apos;s names and settings, and your daily reward streak), when you confirmed your age, and which version of the Terms you accepted. We never store your actual password.
           </li>
           <li>
             <strong>Visitor counts:</strong> a random ID in your browser lets us count how many people are playing right now, today

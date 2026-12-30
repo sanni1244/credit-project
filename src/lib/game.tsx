@@ -15,7 +15,7 @@ import { GAME } from "@/config/game";
 import type { Item, RuleItem } from "./catalogue-types";
 import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
-import { api, type CompanyRequest, type PublicPlayer, type PublicUser } from "./api";
+import { api, type CompanyRequest, type CountryRequest, type PublicPlayer, type PublicUser } from "./api";
 import { conductOf, levelOf, type Points } from "./conduct";
 import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
 
@@ -25,6 +25,7 @@ type Extra = {
   earnOn: boolean;
   incomePerHourCents: number;
   companies: PublicPlayer["companies"];
+  country: PublicPlayer["country"];
   extraPoints: Points;
   daily: PublicPlayer["daily"] | null;
 };
@@ -56,6 +57,7 @@ const freshGame = (): RuleState & Extra => ({
   earnOn: false,
   incomePerHourCents: 0,
   companies: { small: null, mega: null },
+  country: null,
   extraPoints: { good: 0, bad: 0 },
   daily: null,
 });
@@ -107,6 +109,7 @@ const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState & Extr
   earnOn: p.earnOn ?? false,
   incomePerHourCents: p.incomePerHourCents ?? 0,
   companies: p.companies ?? { small: null, mega: null },
+  country: p.country ?? null,
   extraPoints: p.extraPoints ?? { good: 0, bad: 0 },
   daily: p.daily ?? null,
 });
@@ -133,6 +136,7 @@ type GameApi = {
   setEarning: (on: boolean) => Promise<void>;
   runCompany: (req: CompanyRequest) => Promise<{ netCents?: number } | null>;
   claimDaily: () => Promise<{ rewardCents: number; streak: number }>;
+  runCountry: (req: CountryRequest) => Promise<void>;
   limitFor: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   buy: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   sell: (item: Item, want: number) => number;
@@ -316,10 +320,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [serverChange],
   );
 
+  const runCountry = useCallback(
+    async (req: CountryRequest) => {
+      await serverChange(() => api.country(req));
+    },
+    [serverChange],
+  );
+
   const claimDaily = useCallback(async () => (await serverChange(() => api.daily())).result, [serverChange]);
 
   // While earning is on or a company is open, bring the balance up to date every minute.
-  const companyRunning = Object.values(state.companies).some((c) => c && !c.paused);
+  const companyRunning = Object.values(state.companies).some((c) => c && !c.paused) || Boolean(state.country && !state.country.paused);
   const earning = state.earnOn && state.incomePerHourCents > 0;
   useEffect(() => {
     if (!user || (!earning && !companyRunning)) return;
@@ -418,6 +429,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setEarning,
       runCompany,
       claimDaily,
+      runCountry,
       limitFor,
       buy,
       sell,
@@ -426,7 +438,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       logout,
       dispatch,
     }),
-    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, limitFor, buy, sell, reset, signedIn, logout],
+    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, runCountry, limitFor, buy, sell, reset, signedIn, logout],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

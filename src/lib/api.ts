@@ -1,6 +1,6 @@
 "use client";
 
-import type { Company, CompanySize, CompanyType, Policies, Points } from "./conduct";
+import type { Company, CompanySize, CompanyType, Country, CountryPolicies, Policies, Points } from "./conduct";
 
 export type PublicUser = { name: string; email: string; adultOk: boolean; needsTerms: boolean; isAdmin: boolean };
 export type PublicPlayer = {
@@ -12,6 +12,7 @@ export type PublicPlayer = {
   earnOn: boolean;
   incomePerHourCents: number;
   companies: { small: Company | null; mega: Company | null };
+  country: Country | null;
   extraPoints: Points;
   daily: { claimedToday: boolean; streak: number; nextStreak: number; rewardUsd: number };
 };
@@ -21,6 +22,12 @@ export type CompanyRequest =
   | { action: "pause"; size: CompanySize }
   | { action: "resume"; size: CompanySize }
   | { action: "close"; size: CompanySize };
+export type CountryRequest =
+  | ({ action: "start"; itemId: number } & CountryPolicies)
+  | ({ action: "update" } & Partial<CountryPolicies>)
+  | { action: "pause" }
+  | { action: "resume" }
+  | { action: "stop" };
 export type VisitorStats = {
   now: number;
   today: number;
@@ -57,6 +64,7 @@ export const api = {
   earn: (on?: boolean) => call<{ player: PublicPlayer }>("/api/game/earn", on === undefined ? {} : { on }),
   company: (b: CompanyRequest) =>
     call<{ player: PublicPlayer; result: { netCents?: number } | null }>("/api/game/company", b),
+  country: (b: CountryRequest) => call<{ player: PublicPlayer; result: null }>("/api/game/country", b),
   daily: () => call<{ player: PublicPlayer; result: { rewardCents: number; streak: number } }>("/api/game/daily", {}),
   importGuest: (owned: Record<string, number>) => call<{ player: PublicPlayer }>("/api/game/import", { owned }),
   heartbeat: (visitorId: string) => call<object>("/api/heartbeat", { visitorId }),
