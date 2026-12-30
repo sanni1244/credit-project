@@ -97,7 +97,8 @@ export default function TermsPage() {
           <li>
             <strong>Running a country:</strong> with an account, if you own the Presidency item and a country, you can run that
             country: set its taxes, schools and hospitals, army, freedom and your own cut. It runs by itself in real time like a
-            company, and its shortfall is paid from your game money (any surplus and your cut come to you). Selling the country
+            company, and its shortfall is paid from your game money. Most of any surplus stays in the country&apos;s treasury; a share of
+            it and your cut come to you. Selling the country
             stops it. This is satire and says nothing about any real country.
           </li>
           <li>

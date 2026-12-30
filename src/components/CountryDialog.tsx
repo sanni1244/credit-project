@@ -133,6 +133,8 @@ export default function CountryDialog({ onClose }: { onClose: () => void }) {
                 <Line label="Taxes collected" cents={plan.taxesCents} cur={cur} tone="in" />
                 <Line label="Schools and hospitals" cents={plan.servicesCents} cur={cur} />
                 <Line label="Army" cents={plan.armyCents} cur={cur} />
+                <Line label="Saved in the treasury" cents={plan.savedCents} cur={cur} />
+                <Line label="Your share of the surplus" cents={plan.dividendCents} cur={cur} tone="in" />
                 <Line label="Your cut" cents={plan.cutCents} cur={cur} tone="in" />
                 <dt className="font-semibold text-zinc-800 dark:text-zinc-200">{plan.netCents >= 0 ? "Comes out of your fortune" : "Goes into your fortune"}</dt>
                 <dd className="text-right font-bold tabular-nums">
@@ -140,7 +142,7 @@ export default function CountryDialog({ onClose }: { onClose: () => void }) {
                 </dd>
               </dl>
               <p className="border-t border-black/[0.06] px-3 py-2 text-[11px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
-                Happy people pay their taxes. If they take to the streets, the government collects half as much.
+                Happy people pay their taxes. Unhappy people strike or protest and stop paying. Most of any surplus stays in the treasury.
               </p>
             </div>
           </div>
