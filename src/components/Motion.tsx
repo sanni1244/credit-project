@@ -2,6 +2,7 @@
 
 import { m, useSpring, useTransform } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export const spring = { type: "spring", stiffness: 420, damping: 34, mass: 0.8 } as const;
 
@@ -78,7 +79,10 @@ export function Modal({
     };
   }, []);
 
-  return (
+  // Rendered into <body> through a portal, so a dialog opened from inside another dialog (or any
+  // transformed or scrolling box) still covers the whole screen, centred, with its own backdrop.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <m.div
       className={`fixed inset-0 z-40 flex bg-black/30 backdrop-blur-sm ${side === "right" ? "justify-end" : "items-center justify-center p-4"}`}
       initial={{ opacity: 0 }}
@@ -109,7 +113,8 @@ export function Modal({
       >
         {children}
       </m.div>
-    </m.div>
+    </m.div>,
+    document.body,
   );
 }
 
