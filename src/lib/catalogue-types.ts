@@ -19,6 +19,7 @@ export type RawItem = {
   g?: number; // good points per $1,000
   b?: number; // bad points per $1,000
   y?: number; // minimum notoriety
+  e?: 1; // earns money while owned (see GAME.earning)
   x?: string; // note
   h?: 1; // hidden: can't be bought, can still be sold
 };
@@ -33,7 +34,7 @@ export type CatalogueFile = {
 };
 
 /** The fields the buy rules need. */
-export type RuleItem = Pick<RawItem, "i" | "p" | "u" | "l" | "a" | "d" | "o" | "q" | "y" | "h">;
+export type RuleItem = Pick<RawItem, "i" | "p" | "u" | "l" | "a" | "d" | "o" | "q" | "y" | "h" | "g" | "b" | "e">;
 
 /** One item as the API returns it: the category is a name and the source is inline. */
 export type Item = Omit<RawItem, "c" | "s"> & {

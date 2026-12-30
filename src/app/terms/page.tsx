@@ -24,6 +24,10 @@ export default function TermsPage() {
           <li>{`${SITE.name} is a free game. The ${billions(GAME.fortuneUsd)} you spend is pretend money, and nothing you "buy" is real, delivered or owned by you.`}</li>
           <li>No real payments happen in the game. We will never ask for your card or bank details to play.</li>
           <li>Game money, items and scores have no cash value and can&apos;t be sold, swapped or withdrawn.</li>
+          <li>
+            Money you &ldquo;earn&rdquo; in the game (from schools, the Presidency item or your own company) is pretend money too.
+            It never turns into real money.
+          </li>
         </ul>
       </section>
 
@@ -42,6 +46,10 @@ export default function TermsPage() {
           <li>The game is a parody about extreme wealth. It is not made, endorsed or sponsored by Elon Musk, or by any company, country, team or person named in it.</li>
           <li>Product and company names belong to their owners and are used only to describe things you can pretend to buy.</li>
           <li>Some items are satire (for example &ldquo;bad deeds&rdquo;). They don&apos;t describe real events, and they aren&apos;t encouragement to do anything.</li>
+          <li>
+            Nuclear weapons, black-market and Villain items are satire about the misuse of power. The game gives no real information
+            about them and doesn&apos;t encourage harming anyone.
+          </li>
         </ul>
       </section>
 
@@ -66,11 +74,27 @@ export default function TermsPage() {
       </section>
 
       <section>
-        <h2>6. Game features that change</h2>
-        <p>
-          Some features are still being built, such as timed Rush rounds, leaderboards, President of the World and good-or-bad
-          scoring. When they arrive, their rules will be shown in the game and added to these Terms.
-        </p>
+        <h2>6. Game rules that can change</h2>
+        <ul>
+          <li>
+            <strong>Saint and Villain levels:</strong> what you own and how you run your company give you Saint (good) and Villain
+            (bad) points, shown as levels from 0 to 10. Some items, such as the nuclear ones, unlock only at a Villain level and
+            after you own the Presidency item.
+          </li>
+          <li>
+            <strong>Earning:</strong> with an account, some items pay you while you own them and earning is switched on. Earnings
+            are worked out by our server and stop building up after {`${GAME.earning.maxOfflineHours}`} hours away.
+          </li>
+          <li>
+            <strong>Your own company:</strong> with an account, you can start one company at a time, choose its staff, pay and
+            your own salary, and run it month by month with game money.
+          </li>
+          <li>
+            We may rebalance prices, points, earnings and limits, or reset saves, to keep the game fair and fun. Features still being
+            built, such as timed Rush rounds, leaderboards and President of the World, will have their rules shown in the game and
+            added here when they arrive.
+          </li>
+        </ul>
       </section>
 
       <section>

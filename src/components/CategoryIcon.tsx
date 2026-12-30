@@ -3,7 +3,7 @@ import {
   Coins, CookingPot, Cpu, Dumbbell, Fish, Flag, Flame, Gamepad2, Gem, Ghost, GraduationCap, Hammer, Headphones, HeartHandshake,
   House, Laptop, Luggage, Map, Medal, Mic, Orbit, Package, Palette, PawPrint, Pill, Plane, Printer, Puzzle, Repeat, Rocket, Sailboat,
   Satellite, Scissors, Shield, Shirt, ShoppingBasket, Skull, Smartphone, Sparkles, Sun, Tractor, TreePine, Trophy, Tv, Users,
-  Utensils, VenetianMask, Vote, Zap, type LucideIcon,
+  Radiation, Utensils, VenetianMask, Vote, Zap, type LucideIcon,
 } from "lucide-react";
 
 /** One icon per category. Items will get their own pictures later; until then the category icon stands in. */
@@ -70,6 +70,7 @@ const ICONS: Record<string, LucideIcon> = {
   "Animals & livestock": Tractor,
   "Smoking (18+)": Cigarette,
   "Black market (satire)": VenetianMask,
+  "Nuclear (satire)": Radiation,
 };
 
 // Full class names so Tailwind keeps them.

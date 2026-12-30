@@ -22,6 +22,8 @@ export type RuleState = {
   today: { day: string; counts: Record<string, number> };
   signedUp: boolean;
   adultAllowed: boolean;
+  /** Villain level (0 to 10), from the Saint vs Villain meters. */
+  notoriety?: number;
 };
 
 export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -41,8 +43,7 @@ export function buyLimit(
   if (item.a && !(GAME.adultCategoryEnabled && s.adultAllowed)) return { qty: 0, reason: "adult" };
   if (item.l && !s.signedUp) return { qty: 0, reason: "signup" };
   if (item.q !== undefined && !(s.owned[item.q] > 0)) return { qty: 0, reason: "requires" };
-  // Notoriety meters aren't built yet, so items that need Notoriety stay locked.
-  if (item.y) return { qty: 0, reason: "notoriety" };
+  if (item.y && (s.notoriety ?? 0) < item.y) return { qty: 0, reason: "notoriety" };
   const have = s.owned[item.i] ?? 0;
   if (item.o && have === 0 && ownedGroups.has(item.o)) return { qty: 0, reason: "group" };
 

@@ -1,5 +1,7 @@
 "use client";
 
+import type { Company, CompanyType, OwnSalary, Points, WageLevel } from "./conduct";
+
 export type PublicUser = { name: string; email: string; adultOk: boolean; needsTerms: boolean; isAdmin: boolean };
 export type PublicPlayer = {
   balanceCents: number;
@@ -7,7 +9,16 @@ export type PublicPlayer = {
   today: { day: string; counts: Record<string, number> };
   version: number;
   importedGuest: boolean;
+  earnOn: boolean;
+  incomePerHourCents: number;
+  company: Company | null;
+  extraPoints: Points;
 };
+export type CompanyRequest =
+  | { action: "create"; name: string; type: CompanyType; staff: number; wage: WageLevel; salary: OwnSalary }
+  | { action: "update"; staff?: number; wage?: WageLevel; salary?: OwnSalary }
+  | { action: "run"; months: number }
+  | { action: "close" };
 export type VisitorStats = {
   now: number;
   today: number;
@@ -41,6 +52,9 @@ export const api = {
   trade: (itemId: number, side: "buy" | "sell", qty: number) =>
     call<{ qty: number; player: PublicPlayer }>("/api/game/trade", { itemId, side, qty }),
   reset: () => call<{ player: PublicPlayer }>("/api/game/reset", {}),
+  earn: (on?: boolean) => call<{ player: PublicPlayer }>("/api/game/earn", on === undefined ? {} : { on }),
+  company: (b: CompanyRequest) =>
+    call<{ player: PublicPlayer; result: { netCents?: number; good?: number; bad?: number } | null }>("/api/game/company", b),
   importGuest: (owned: Record<string, number>) => call<{ player: PublicPlayer }>("/api/game/import", { owned }),
   heartbeat: (visitorId: string) => call<object>("/api/heartbeat", { visitorId }),
   adminStats: () => call<{ stats: VisitorStats }>("/api/admin/stats"),

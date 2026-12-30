@@ -14,15 +14,24 @@ import {
 import type { Item, RuleItem } from "./catalogue-types";
 import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
-import { api, type PublicPlayer, type PublicUser } from "./api";
+import { api, type CompanyRequest, type PublicPlayer, type PublicUser } from "./api";
+import { conductOf, levelOf, type Company, type Points } from "./conduct";
 import { buyLimit, dayKey, fortuneCents, ownedGroupsOf, priceCents, type BlockReason, type RuleState } from "./rules";
 
 export type { BlockReason };
 
-type State = RuleState & {
-  currency: Currency;
-  step: 1 | 10 | 100;
+type Extra = {
+  earnOn: boolean;
+  incomePerHourCents: number;
+  company: Company | null;
+  extraPoints: Points;
 };
+
+type State = RuleState &
+  Extra & {
+    currency: Currency;
+    step: 1 | 10 | 100;
+  };
 
 type Action =
   | { type: "buy"; item: RuleItem; qty: number }
@@ -30,18 +39,22 @@ type Action =
   | { type: "reset" }
   | { type: "currency"; currency: Currency }
   | { type: "step"; step: State["step"] }
-  | { type: "load"; game: Partial<RuleState> }
+  | { type: "load"; game: Partial<RuleState & Extra> }
   | { type: "hydrate"; state: State };
 
 const GUEST_KEY = "bdm:guest:v2";
 const PREFS_KEY = "bdm:prefs:v1";
 
-const freshGame = (): RuleState => ({
+const freshGame = (): RuleState & Extra => ({
   balanceCents: fortuneCents,
   owned: {},
   today: { day: dayKey(), counts: {} },
   signedUp: false,
   adultAllowed: false,
+  earnOn: false,
+  incomePerHourCents: 0,
+  company: null,
+  extraPoints: { good: 0, bad: 0 },
 });
 
 const initial = (): State => ({ ...freshGame(), currency: "USD", step: 1 });
@@ -82,13 +95,20 @@ function reducer(s: State, a: Action): State {
   }
 }
 
-const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState> => ({
+const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState & Extra> => ({
   balanceCents: p.balanceCents,
   owned: p.owned,
   today: p.today,
   signedUp: true,
   adultAllowed: user.adultOk,
+  earnOn: p.earnOn ?? false,
+  incomePerHourCents: p.incomePerHourCents ?? 0,
+  company: p.company ?? null,
+  extraPoints: p.extraPoints ?? { good: 0, bad: 0 },
 });
+
+/** Rule state with the Villain level filled in from what the player owns and their company. */
+const withConduct = (s: State) => ({ ...s, notoriety: levelOf(conductOf(s.owned, itemStore.map(), s.extraPoints).bad) });
 
 type Pending = { buy: number; sell: number };
 
@@ -102,6 +122,9 @@ type GameApi = {
   syncing: boolean;
   syncError: string | null;
   ownedGroups: Set<string>;
+  conduct: Points & { saint: number; villain: number };
+  setEarning: (on: boolean) => Promise<void>;
+  runCompany: (req: CompanyRequest) => Promise<{ netCents?: number; good?: number; bad?: number } | null>;
   limitFor: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   buy: (item: Item, want: number) => { qty: number; reason?: BlockReason };
   sell: (item: Item, want: number) => number;
@@ -137,7 +160,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   // Load prefs, the guest save, and the signed-in player.
   useEffect(() => {
     let live = true;
-    let guest: Partial<RuleState> = {};
+    let guest: Partial<RuleState & Extra> = {};
     try {
       const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
       if (prefs.currency) dispatch({ type: "currency", currency: prefs.currency });
@@ -155,11 +178,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
           setUser(res.user);
           dispatch({ type: "load", game: fromServer(res.player, res.user) });
         } else if (guest.balanceCents) {
-          dispatch({ type: "load", game: { ...guest, signedUp: false, adultAllowed: false } });
+          const { balanceCents, owned, today } = guest;
+          dispatch({ type: "load", game: { balanceCents, owned, today, signedUp: false, adultAllowed: false } });
         }
       })
       .catch(() => {
-        if (live && guest.balanceCents) dispatch({ type: "load", game: { ...guest, signedUp: false } });
+        const { balanceCents, owned, today } = guest;
+        if (live && balanceCents) dispatch({ type: "load", game: { balanceCents, owned, today, signedUp: false } });
       })
       .finally(() => live && setLoaded(true));
     return () => {
@@ -237,15 +262,65 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [state.owned, storeVersion],
   );
 
+  const conduct = useMemo(() => {
+    const pts = conductOf(state.owned, itemStore.map(), state.extraPoints);
+    return { ...pts, saint: levelOf(pts.good), villain: levelOf(pts.bad) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.owned, state.extraPoints, storeVersion]);
+
   const limitFor = useCallback(
-    (item: Item, want: number) => buyLimit(state, item, want, ownedGroups),
-    [state, ownedGroups],
+    (item: Item, want: number) => buyLimit({ ...state, notoriety: conduct.villain }, item, want, ownedGroups),
+    [state, ownedGroups, conduct.villain],
   );
+
+  /** Runs a server change that returns the player, in step with any trades still on their way. */
+  const serverChange = useCallback(
+    async <T extends { player: PublicPlayer }>(run: () => Promise<T>) => {
+      setSyncing(true);
+      inFlight.current++;
+      try {
+        const res = await run();
+        if (!latest.current || res.player.version > latest.current.version) latest.current = res.player;
+        setSyncError(null);
+        return res;
+      } finally {
+        inFlight.current--;
+        settle();
+      }
+    },
+    [settle],
+  );
+
+  const setEarning = useCallback(
+    async (on: boolean) => {
+      if (!userRef.current) return;
+      dispatch({ type: "load", game: { earnOn: on } });
+      await serverChange(() => api.earn(on)).catch((e: Error) => {
+        dispatch({ type: "load", game: { earnOn: !on } });
+        throw e;
+      });
+    },
+    [serverChange],
+  );
+
+  const runCompany = useCallback(
+    async (req: CompanyRequest) => (await serverChange(() => api.company(req))).result,
+    [serverChange],
+  );
+
+  // While earning is on, pay income in every minute so the balance keeps climbing.
+  useEffect(() => {
+    if (!user || !state.earnOn || state.incomePerHourCents <= 0) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") serverChange(() => api.earn()).catch(() => undefined);
+    }, 60_000);
+    return () => clearInterval(id);
+  }, [user, state.earnOn, state.incomePerHourCents, serverChange]);
 
   const buy = useCallback(
     (item: Item, want: number) => {
       const s = stateRef.current;
-      const res = buyLimit(s, item, want, ownedGroupsOf(s.owned, itemStore.map()));
+      const res = buyLimit(withConduct(s), item, want, ownedGroupsOf(s.owned, itemStore.map()));
       if (res.qty > 0) {
         // Keep the ref current so held buttons see the new balance before React re-renders.
         stateRef.current = reducer(s, { type: "buy", item, qty: res.qty });
@@ -327,6 +402,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       syncing,
       syncError,
       ownedGroups,
+      conduct,
+      setEarning,
+      runCompany,
       limitFor,
       buy,
       sell,
@@ -335,7 +413,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       logout,
       dispatch,
     }),
-    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, limitFor, buy, sell, reset, signedIn, logout],
+    [state, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, limitFor, buy, sell, reset, signedIn, logout],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

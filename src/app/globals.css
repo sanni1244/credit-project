@@ -141,6 +141,20 @@ html[data-locked="1"] {
 
 /* Shared field and button styles live in the components layer so Tailwind utilities (pl-9 and so on) can override them. */
 @layer components {
+/* Small panels in the empire row */
+.card-tile {
+  border-radius: 1rem;
+  background: white;
+  padding: 0.85rem 0.95rem;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07);
+}
+@media (prefers-color-scheme: dark) {
+  .card-tile {
+    background: var(--color-zinc-900);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+}
+
 /* Text fields */
 .field {
   width: 100%;

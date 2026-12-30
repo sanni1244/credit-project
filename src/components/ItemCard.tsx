@@ -19,7 +19,7 @@ const lockText: Record<BlockReason, string> = {
   group: "You can own one of these at a time",
   adult: "Adults only",
   requires: "Needs another item first",
-  notoriety: "Needs Notoriety (coming soon)",
+  notoriety: "Needs a higher Villain level",
   unavailable: "No longer for sale",
   restricted: "Over $50B: not for sale yet",
   "one-each": "One per player, and it's yours",
@@ -44,7 +44,13 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
   const blocked = canBuy === 0;
   const buyHold = useHold((mult) => onBuy(item, step * mult));
   const sellHold = useHold((mult) => onSell(item, step * mult));
-  const note = blocked && reason ? lockText[reason] : null;
+  const note = !blocked || !reason
+    ? null
+    : reason === "notoriety" && item.y
+      ? `Needs Villain level ${item.y}`
+      : reason === "requires" && item.r
+        ? `Needs ${item.r.replace(/ \(satire\)$/, "")} first`
+        : lockText[reason];
   const signup = blocked && opensSignup(reason);
 
   return (
@@ -73,7 +79,12 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
         </AnimatePresence>
       </div>
 
-      <p className="mt-2 truncate text-[11px] font-medium uppercase tracking-wide text-zinc-400">{item.category}</p>
+      <div className="mt-2 flex min-w-0 items-center gap-1.5">
+        <p className="min-w-0 truncate text-[11px] font-medium uppercase tracking-wide text-zinc-400">{item.category}</p>
+        {item.e ? <Tag tone="earn" label="Earns" title="Earns 1% of its price every 5 minutes while earning is on" /> : null}
+        {item.g ? <Tag tone="good" label="Saint" title="Adds to your Saint level" /> : null}
+        {item.b ? <Tag tone="bad" label="Villain" title="Adds to your Villain level" /> : null}
+      </div>
       <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-5 text-zinc-900 dark:text-zinc-50">{item.n}</h3>
       <Money usd={item.p} currency={currency} className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-400" />
 
@@ -122,3 +133,18 @@ export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, 
     </m.article>
   );
 });
+
+const tagTone = {
+  earn: "bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-400/10 dark:text-amber-200",
+  good: "bg-sky-50 text-sky-800 ring-sky-600/20 dark:bg-sky-400/10 dark:text-sky-200",
+  bad: "bg-rose-50 text-rose-800 ring-rose-600/20 dark:bg-rose-400/10 dark:text-rose-200",
+};
+
+function Tag({ tone, label, title }: { tone: keyof typeof tagTone; label: string; title: string }) {
+  return (
+    <span title={title} className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold ring-1 ${tagTone[tone]}`}>
+      {label}
+      <span className="sr-only">{`: ${title}`}</span>
+    </span>
+  );
+}

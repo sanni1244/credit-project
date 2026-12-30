@@ -25,7 +25,7 @@ export default function Receipt({ onClose }: { onClose: () => void }) {
     .map(([id, qty]) => ({ item: itemStore.get(Number(id))!, qty }))
     .filter((l) => l.item)
     .sort((a, b) => b.item.p * b.qty - a.item.p * a.qty);
-  const pct = Math.min(100, (spent / GAME.fortuneUsd) * 100);
+  const pct = Math.max(0, Math.min(100, (spent / GAME.fortuneUsd) * 100));
   const units = lines.reduce((n, l) => n + l.qty, 0);
 
   return (

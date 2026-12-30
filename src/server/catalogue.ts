@@ -59,17 +59,43 @@ async function ensureSeeded(db: Db) {
       col.createIndex({ category: 1, n: 1, _id: 1 }),
       col.createIndex({ n: 1 }, { unique: true, name: "unique_name" }),
     ]);
-    if ((await col.estimatedDocumentCount()) >= seedFile.items.length) return;
-    const ops: AnyBulkWriteOperation<ItemDoc>[] = seedFile.items.map((it) => {
-      const doc = seedDoc(it);
-      return { updateOne: { filter: { _id: doc._id }, update: { $setOnInsert: doc }, upsert: true } };
-    });
-    for (let k = 0; k < ops.length; k += 1000) await col.bulkWrite(ops.slice(k, k + 1000), { ordered: false });
+    if ((await col.estimatedDocumentCount()) < seedFile.items.length) {
+      const ops: AnyBulkWriteOperation<ItemDoc>[] = seedFile.items.map((it) => {
+        const doc = seedDoc(it);
+        return { updateOne: { filter: { _id: doc._id }, update: { $setOnInsert: doc }, upsert: true } };
+      });
+      for (let k = 0; k < ops.length; k += 1000) await col.bulkWrite(ops.slice(k, k + 1000), { ordered: false });
+    }
+    await syncGameFields(db);
   })().catch((e) => {
     g._seeded = undefined;
     throw e;
   });
   await g._seeded;
+}
+
+// Game-rule fields come from the seed file and the admin editor never changes them, so when the
+// rules change (FIELDS_VERSION) they are copied onto existing items. Admin edits (name, price, limits) stay.
+const FIELDS_VERSION = "2026-12-30-conduct";
+const GAME_FIELDS = ["g", "b", "m", "y", "q", "r", "e"] as const;
+
+async function syncGameFields(db: Db) {
+  const meta = db.collection<{ _id: string; version: string }>("meta");
+  if ((await meta.findOne({ _id: "itemFields" }))?.version === FIELDS_VERSION) return;
+  const ops: AnyBulkWriteOperation<ItemDoc>[] = seedFile.items.map((it) => {
+    const set: Record<string, unknown> = {};
+    const unset: Record<string, ""> = {};
+    for (const f of GAME_FIELDS) {
+      const v = (it as Record<string, unknown>)[f];
+      if (v === undefined) unset[f] = "";
+      else set[f] = v;
+    }
+    return { updateOne: { filter: { _id: it.i }, update: { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) } } };
+  });
+  const col = db.collection<ItemDoc>("items");
+  for (let k = 0; k < ops.length; k += 1000) await col.bulkWrite(ops.slice(k, k + 1000), { ordered: false });
+  await meta.updateOne({ _id: "itemFields" }, { $set: { version: FIELDS_VERSION } }, { upsert: true });
+  clearCatalogueCache();
 }
 
 async function itemsCol() {

@@ -20,6 +20,27 @@ export const GAME = {
   // 18+ items stay hidden unless this is on AND the player signed up and passed the age check.
   adultCategoryEnabled: true,
 
+  // Earning: items marked to earn (schools, the Presidency) pay a share of their price while
+  // the player's earning switch is on. Signed-in players only; the server keeps the clock.
+  earning: {
+    pctPer5Min: 1,
+    maxOfflineHours: 12,
+  },
+
+  // Saint vs Villain: good and bad points come from items (per $1,000 spent) and from your company.
+  // Level = number of digits in the points minus 3, from 0 to 10.
+  conduct: {
+    maxLevel: 10,
+  },
+
+  // Your own company: a way to spend on staff, with good or bad points for how you run it.
+  company: {
+    setupUsd: 5_000_000,
+    maxStaff: 10_000,
+    maxMonthsPerRun: 12,
+    overheadPerStaffUsd: 1_500, // office, tools and the rest, per person per month
+  },
+
   // Ten-minute Rush rules from the plan (not wired into the UI yet).
   rush: {
     seconds: 600,

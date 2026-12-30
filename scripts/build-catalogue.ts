@@ -84,6 +84,7 @@ for (const r of parsed.data) {
   if (num(r.good_per_1000_usd)) item.g = num(r.good_per_1000_usd);
   if (num(r.bad_per_1000_usd)) item.b = num(r.bad_per_1000_usd);
   if (num(r.min_notoriety)) item.y = num(r.min_notoriety);
+  if (bool(r.earns_1pct_per_5min)) item.e = 1;
   if (r.note) item.x = r.note;
   items.push(item);
 }

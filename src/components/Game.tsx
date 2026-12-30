@@ -7,6 +7,7 @@ import { GameProvider, useGame } from "@/lib/game";
 import { useHeartbeat } from "@/lib/use-heartbeat";
 import { BalanceBar } from "./BalanceBar";
 import { CatalogueBrowser } from "./CatalogueBrowser";
+import { EmpirePanel } from "./EmpirePanel";
 import { Providers } from "./Providers";
 import { toast } from "sonner";
 
@@ -15,6 +16,7 @@ const AuthDialog = dynamic(() => import("./AuthDialog"), { ssr: false });
 const Receipt = dynamic(() => import("./Receipt"), { ssr: false });
 const SignupGate = dynamic(() => import("./SignupGate"), { ssr: false });
 const TermsGate = dynamic(() => import("./TermsGate"), { ssr: false });
+const CompanyDialog = dynamic(() => import("./CompanyDialog"), { ssr: false });
 
 export function Game() {
   useHeartbeat(true);
@@ -32,6 +34,7 @@ function GameScreen() {
   const [termsLater, setTermsLater] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
+  const [companyOpen, setCompanyOpen] = useState(false);
   const [auth, setAuth] = useState<null | "signup" | "login">(null);
   const onBlocked = useCallback(() => setGateOpen(true), []);
 
@@ -53,8 +56,10 @@ function GameScreen() {
   return (
     <>
       <BalanceBar onReceipt={() => setReceiptOpen(true)} onAccount={() => setAuth("login")} />
+      <EmpirePanel onCompany={() => setCompanyOpen(true)} onSignUp={() => setAuth("signup")} />
       <CatalogueBrowser onBlocked={onBlocked} />
       <AnimatePresence>
+        {companyOpen && user && <CompanyDialog key="company" onClose={() => setCompanyOpen(false)} />}
         {receiptOpen && <Receipt key="receipt" onClose={() => setReceiptOpen(false)} />}
         {gateOpen && (
           <SignupGate
