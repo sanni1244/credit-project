@@ -88,17 +88,20 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
     </div>
   );
 
-  const field = (icon: React.ReactNode, el: React.ReactNode, label: string, hint?: React.ReactNode) => (
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-300">{label}</span>
-      <span className="relative block">
+  // The label points at its input by id, so a button or hint beside the input isn't read as part of its name.
+  const field = (id: string, icon: React.ReactNode, el: React.ReactNode, label: string, hint?: React.ReactNode) => (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+        {label}
+      </label>
+      <div className="relative">
         <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 [&>svg]:h-4 [&>svg]:w-4">
           {icon}
         </span>
         {el}
-      </span>
+      </div>
       {hint}
-    </label>
+    </div>
   );
   const input = "field h-11 pl-10";
 
@@ -195,22 +198,26 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
             {signup && (
               <m.div key="name" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
                 {field(
+                  "auth-name",
                   <User />,
-                  <input name="name" required aria-invalid={bad("name")} minLength={2} maxLength={24} autoComplete="nickname" placeholder="What should we call you?" className={input} />,
+                  <input id="auth-name" name="name" required aria-invalid={bad("name")} minLength={2} maxLength={24} autoComplete="nickname" placeholder="What should we call you?" className={input} />,
                   "Name shown in the game",
                 )}
               </m.div>
             )}
           </AnimatePresence>
           {field(
+            "auth-email",
             <Mail />,
-            <input name="email" type="email" inputMode="email" required aria-invalid={bad("email")} maxLength={254} autoComplete="email" placeholder="you@example.com" className={input} />,
+            <input id="auth-email" name="email" type="email" inputMode="email" required aria-invalid={bad("email")} maxLength={254} autoComplete="email" placeholder="you@example.com" className={input} />,
             "Email",
           )}
           {field(
+            "auth-password",
             <Lock />,
             <>
               <input
+                id="auth-password"
                 name="password"
                 type={showPw ? "text" : "password"}
                 required
@@ -247,7 +254,7 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
                     />
                   ))}
                 </span>
-                <span className="w-16 text-right text-[11px] font-medium text-zinc-500">{pw ? strengthText : "8+ characters"}</span>
+                <span className="shrink-0 whitespace-nowrap text-right text-[11px] font-medium text-zinc-500">{pw ? strengthText : "8+ characters"}</span>
               </span>
             ),
           )}

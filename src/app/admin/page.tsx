@@ -3,7 +3,7 @@ import { AdminDashboard } from "@/components/AdminDashboard";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "Visitor dashboard",
+  title: "Admin dashboard",
   robots: { index: false, follow: false },
 };
 
