@@ -22,6 +22,8 @@ const lockText: Record<BlockReason, string> = {
   notoriety: "Only for people with a darker record",
   "too-good": "Your record is too clean for this",
   "too-evil": "Not open to someone with your record",
+  stage: "Locked for now",
+  streak: "Needs a longer play streak",
   unavailable: "No longer for sale",
   restricted: "Over $50B: not for sale yet",
   "one-each": "One per player, and it's yours",
@@ -30,6 +32,8 @@ const opensSignup = (r?: BlockReason) => r === "signup" || r === "signup-gate";
 
 type Props = {
   item: Item;
+  /** A specific reason, like how to unlock it, shown in place of the general one. */
+  note?: string;
   owned: number;
   currency: Currency;
   canBuy: number;
@@ -42,12 +46,14 @@ type Props = {
 
 const compactCount = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}K` : n.toLocaleString());
 
-export const ItemCard = memo(function ItemCard({ item, owned, currency, canBuy, reason, step, onBuy, onSell, onLocked }: Props) {
+export const ItemCard = memo(function ItemCard({ item, note: lockNote, owned, currency, canBuy, reason, step, onBuy, onSell, onLocked }: Props) {
   const blocked = canBuy === 0;
   const buyHold = useHold((mult) => onBuy(item, step * mult));
   const sellHold = useHold((mult) => onSell(item, step * mult));
   const note = !blocked || !reason
     ? null
+    : lockNote
+      ? lockNote
     : reason === "requires" && item.r
         ? `Needs ${item.r.replace(/ \(satire\)$/, "")} first`
         : lockText[reason];

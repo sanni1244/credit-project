@@ -10,7 +10,7 @@ import { rateLimit } from "@/server/rate-limit";
 // It changes nothing on the server; the browser applies the amount to the guest's own save.
 const Body = z
   .object({
-    balanceCents: z.number().int().min(0).max(Math.round(GAME.maxBalanceUsd * 100)),
+    balanceCents: z.number().finite(),
     owned: z.record(z.string().regex(/^\d{1,10}$/), z.number().int().min(1).max(GAME.maxQtyPerRequest)),
   })
   .strict();

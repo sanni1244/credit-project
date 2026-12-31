@@ -1,6 +1,7 @@
 // Buy rules shared by the browser and the server, so both agree on what is allowed.
 import { GAME } from "@/config/game";
 import type { RuleItem } from "./catalogue-types";
+import { lockOf, type Progress } from "./progress";
 
 export type BlockReason =
   | "signup"
@@ -16,7 +17,9 @@ export type BlockReason =
   | "restricted"
   | "one-each"
   | "too-good"
-  | "too-evil";
+  | "too-evil"
+  | "stage"
+  | "streak";
 
 export type RuleState = {
   balanceCents: number;
@@ -30,6 +33,8 @@ export type RuleState = {
   saint?: number;
   /** All the money that came in on top of the starting fortune (earning, rewards, events, profits). */
   incomeCents?: number;
+  /** Stage reached and play streak, for the progression locks. */
+  progress?: Progress;
 };
 
 export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -39,7 +44,6 @@ export const sellCents = (item: Pick<RuleItem, "p" | "e">) =>
   item.e ? Math.floor(priceCents(item) * GAME.earning.sellBackShare) : priceCents(item);
 export const fortuneCents = Math.round(GAME.fortuneUsd * 100);
 export const gateCents = Math.round(GAME.signupGateUsd * 100);
-export const maxBalanceCents = Math.round(GAME.maxBalanceUsd * 100);
 
 /**
  * Money math in one place. Everything you've had = the fortune plus all money that came in since.
@@ -54,7 +58,7 @@ export function moneyOf(s: { balanceCents: number; incomeCents?: number }) {
 /** How many of `item` can be bought now (up to `want`), and why not more. */
 export function buyLimit(
   s: RuleState,
-  item: RuleItem,
+  item: RuleItem & { category?: string },
   want: number,
   ownedGroups: Set<string>,
 ): { qty: number; reason?: BlockReason } {
@@ -63,6 +67,8 @@ export function buyLimit(
   if (item.a && !(GAME.adultCategoryEnabled && s.adultAllowed)) return { qty: 0, reason: "adult" };
   if (item.l && !s.signedUp) return { qty: 0, reason: "signup" };
   if (item.q !== undefined && !(s.owned[item.q] > 0)) return { qty: 0, reason: "requires" };
+  const lock = s.progress && !(s.owned[item.i] > 0) ? lockOf(item, s.progress) : null;
+  if (lock) return { qty: 0, reason: lock.kind };
   const villain = s.notoriety ?? 0;
   const saint = s.saint ?? 0;
   if (item.y && saint >= GAME.conduct.shadyRefusedAtSaint && saint > villain) return { qty: 0, reason: "too-good" };

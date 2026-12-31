@@ -10,12 +10,13 @@ const keys = <T extends object>(o: T) => Object.keys(o) as [keyof T & string, ..
 const pick = <K extends keyof typeof COUNTRY_POLICIES>(k: K) => z.enum(keys(COUNTRY_POLICIES[k].options)).optional();
 const policies = { tax: pick("tax"), services: pick("services"), army: pick("army"), freedom: pick("freedom"), cut: pick("cut") };
 
+const itemId = z.number().int().nonnegative().max(2_000_000_000);
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start"), itemId: z.number().int().nonnegative().max(2_000_000_000), ...policies }).strict(),
-  z.object({ action: z.literal("update"), ...policies }).strict(),
-  z.object({ action: z.literal("pause") }).strict(),
-  z.object({ action: z.literal("resume") }).strict(),
-  z.object({ action: z.literal("stop") }).strict(),
+  z.object({ action: z.literal("start"), itemId, ...policies }).strict(),
+  z.object({ action: z.literal("update"), itemId, ...policies }).strict(),
+  z.object({ action: z.literal("pause"), itemId }).strict(),
+  z.object({ action: z.literal("resume"), itemId }).strict(),
+  z.object({ action: z.literal("stop"), itemId }).strict(),
 ]);
 
 export const POST = handle(async (req) => {

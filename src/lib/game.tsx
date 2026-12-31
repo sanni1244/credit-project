@@ -17,7 +17,8 @@ import { itemStore, lookupItems, useItemStoreVersion } from "./catalogue";
 import type { Currency } from "./format";
 import { api, type CompanyRequest, type CountryRequest, type GameEvent, type PublicPlayer, type PublicUser } from "./api";
 import { conductOf, levelOf, type Points } from "./conduct";
-import { buyLimit, dayKey, fortuneCents, maxBalanceCents, moneyOf, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
+import { buyLimit, dayKey, fortuneCents, moneyOf, ownedGroupsOf, priceCents, sellCents, type BlockReason, type RuleState } from "./rules";
+import { STAGES, STAGE_HOW, countrySlots, stageOf, type Stage } from "./progress";
 
 export type { BlockReason };
 
@@ -25,8 +26,9 @@ type Extra = {
   earnOn: boolean;
   incomePerHourCents: number;
   companies: PublicPlayer["companies"];
-  country: PublicPlayer["country"];
+  countries: PublicPlayer["countries"];
   events: GameEvent[];
+  streak: number;
   extraPoints: Points;
   daily: PublicPlayer["daily"] | null;
 };
@@ -61,8 +63,9 @@ const freshGame = (): RuleState & Extra => ({
   earnOn: false,
   incomePerHourCents: 0,
   companies: { small: null, mega: null },
-  country: null,
+  countries: [],
   events: [],
+  streak: 0,
   extraPoints: { good: 0, bad: 0 },
   daily: null,
 });
@@ -78,8 +81,8 @@ function reducer(s: State, a: Action): State {
     case "reset":
       return { ...s, ...freshGame(), signedUp: s.signedUp, adultAllowed: s.adultAllowed };
     case "guest-event": {
-      const balanceCents = Math.max(0, Math.min(maxBalanceCents, s.balanceCents + a.event.amountCents));
-      const gained = Math.max(0, balanceCents - s.balanceCents);
+      const balanceCents = s.balanceCents + a.event.amountCents;
+      const gained = Math.max(0, a.event.amountCents);
       return {
         ...s,
         balanceCents,
@@ -127,16 +130,28 @@ const fromServer = (p: PublicPlayer, user: PublicUser): Partial<RuleState & Extr
   earnOn: p.earnOn ?? false,
   incomePerHourCents: p.incomePerHourCents ?? 0,
   companies: p.companies ?? { small: null, mega: null },
-  country: p.country ?? null,
+  countries: p.countries ?? [],
   events: p.events ?? [],
+  streak: p.streak ?? 0,
   extraPoints: p.extraPoints ?? { good: 0, bad: 0 },
   daily: p.daily ?? null,
 });
 
-/** Rule state with the Villain level filled in from what the player owns and their company. */
+/** Rule state with the Villain level, the stage and the play streak filled in. */
 const withConduct = (s: State) => {
-  const pts = conductOf(s.owned, itemStore.map(), s.extraPoints);
-  return { ...s, notoriety: levelOf(pts.bad), saint: levelOf(pts.good) };
+  const map = itemStore.map();
+  const pts = conductOf(s.owned, map, s.extraPoints);
+  const progress = { stage: stageOf(s.owned, map, moneyOf(s).spentCents), streak: s.streak };
+  return { ...s, notoriety: levelOf(pts.bad), saint: levelOf(pts.good), progress };
+};
+
+export type ProgressView = {
+  stage: Stage;
+  stageName: string;
+  /** What to do to reach the next stage, or null at the top. */
+  next: string | null;
+  streak: number;
+  countrySlots: number;
 };
 
 type Pending = { buy: number; sell: number };
@@ -156,6 +171,7 @@ type GameApi = {
   syncError: string | null;
   ownedGroups: Set<string>;
   conduct: Points & { saint: number; villain: number };
+  progress: ProgressView;
   setEarning: (on: boolean) => Promise<void>;
   runCompany: (req: CompanyRequest) => Promise<{ netCents?: number } | null>;
   claimDaily: () => Promise<{ rewardCents: number; streak: number }>;
@@ -304,9 +320,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.owned, state.extraPoints, storeVersion]);
 
+  const money = useMemo(() => moneyOf(state), [state]);
+  const progress = useMemo<ProgressView>(() => {
+    const stage = stageOf(state.owned, itemStore.map(), money.spentCents);
+    const nextStage = Math.min(stage + 1, STAGES.length - 1) as Stage;
+    return {
+      stage,
+      stageName: STAGES[stage],
+      next: stage < STAGES.length - 1 ? STAGE_HOW[nextStage] : null,
+      streak: state.streak,
+      countrySlots: countrySlots(state.streak),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.owned, state.streak, money.spentCents, storeVersion]);
+
   const limitFor = useCallback(
-    (item: Item, want: number) => buyLimit({ ...state, notoriety: conduct.villain, saint: conduct.saint }, item, want, ownedGroups),
-    [state, ownedGroups, conduct.villain, conduct.saint],
+    (item: Item, want: number) =>
+      buyLimit({ ...state, notoriety: conduct.villain, saint: conduct.saint, progress: { stage: progress.stage, streak: progress.streak } }, item, want, ownedGroups),
+    [state, ownedGroups, conduct.villain, conduct.saint, progress.stage, progress.streak],
   );
 
   /** Runs a server change that returns the player, in step with any trades still on their way. */
@@ -362,23 +393,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [user, serverChange]);
 
-  // Guests: random events every few minutes, applied to the save in this browser.
+  // Guests: a random event for every 6 minutes with the game open, applied to the save in this browser.
   useEffect(() => {
     if (user || !loaded) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      const ms = (GAME.events.minMinutes + Math.random() * (GAME.events.maxMinutes - GAME.events.minMinutes)) * 60_000;
-      timer = setTimeout(async () => {
-        const s = stateRef.current;
-        if (document.visibilityState === "visible" && s.events.length < GAME.events.maxWaiting) {
-          const res = await api.guestEvent(s.balanceCents, s.owned).catch(() => null);
-          if (res?.event && !userRef.current) dispatch({ type: "guest-event", event: res.event });
-        }
-        schedule();
-      }, ms);
-    };
-    schedule();
-    return () => clearTimeout(timer);
+    const stepMs = 15_000;
+    let online = 0;
+    const id = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      online += stepMs;
+      if (online < GAME.events.onlineMinutes * 60_000) return;
+      online = 0;
+      const s = stateRef.current;
+      if (s.events.length >= GAME.events.maxWaiting) return;
+      const res = await api.guestEvent(s.balanceCents, s.owned).catch(() => null);
+      if (res?.event && !userRef.current) dispatch({ type: "guest-event", event: res.event });
+    }, stepMs);
+    return () => clearInterval(id);
   }, [user, loaded]);
 
   const readEvent = useCallback(
@@ -463,7 +493,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "load", game: freshGame() });
   }, []);
 
-  const money = useMemo(() => moneyOf(state), [state]);
   const value = useMemo<GameApi>(
     () => ({
       state,
@@ -479,6 +508,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       syncError,
       ownedGroups,
       conduct,
+      progress,
       setEarning,
       runCompany,
       claimDaily,
@@ -492,7 +522,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       logout,
       dispatch,
     }),
-    [state, money, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, setEarning, runCompany, claimDaily, runCountry, readEvent, limitFor, buy, sell, reset, signedIn, logout],
+    [state, money, user, dbReady, loaded, syncing, syncError, ownedGroups, conduct, progress, setEarning, runCompany, claimDaily, runCountry, readEvent, limitFor, buy, sell, reset, signedIn, logout],
   );
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

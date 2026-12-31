@@ -12,8 +12,10 @@ export type PublicPlayer = {
   earnOn: boolean;
   incomePerHourCents: number;
   companies: { small: Company | null; mega: Company | null };
-  country: Country | null;
+  countries: Country[];
   events: GameEvent[];
+  streak: number;
+  countrySlots: number;
   incomeCents: number;
   extraPoints: Points;
   daily: { claimedToday: boolean; streak: number; nextStreak: number; rewardUsd: number };
@@ -24,13 +26,13 @@ export type CompanyRequest =
   | { action: "pause"; size: CompanySize }
   | { action: "resume"; size: CompanySize }
   | { action: "close"; size: CompanySize };
-export type GameEvent = { id: number; at: number; title: string; body: string; amountCents: number };
+export type GameEvent = { id: number; at: number; title: string; body: string; amountCents: number; away?: boolean };
 export type CountryRequest =
   | ({ action: "start"; itemId: number } & CountryPolicies)
-  | ({ action: "update" } & Partial<CountryPolicies>)
-  | { action: "pause" }
-  | { action: "resume" }
-  | { action: "stop" };
+  | ({ action: "update"; itemId: number } & Partial<CountryPolicies>)
+  | { action: "pause"; itemId: number }
+  | { action: "resume"; itemId: number }
+  | { action: "stop"; itemId: number };
 export type VisitorStats = {
   now: number;
   today: number;

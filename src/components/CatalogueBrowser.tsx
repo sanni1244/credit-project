@@ -11,6 +11,7 @@ import { itemStore, useCategories, useItemPages, useItemStoreVersion, type ItemF
 import type { Item, ItemSort } from "@/lib/catalogue-types";
 import { useGame, type BlockReason } from "@/lib/game";
 import { ItemCard } from "./ItemCard";
+import { lockOf } from "@/lib/progress";
 import { ItemCardSkeleton, Skeleton, Spinner } from "./Skeleton";
 
 const PRICE_BANDS = [
@@ -58,7 +59,7 @@ function roundDown(n: number) {
 
 export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void }) {
   const game = useGame();
-  const { state, balance, spent, limitFor, buy, sell } = game;
+  const { state, balance, spent, limitFor, buy, sell, progress } = game;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | undefined>();
   const [band, setBand] = useState<(typeof PRICE_BANDS)[number]["id"]>("all");
@@ -414,6 +415,7 @@ export function CatalogueBrowser({ onBlocked }: { onBlocked: (r: string) => void
                     currency={state.currency}
                     canBuy={lim.qty}
                     reason={lim.reason}
+                    note={lim.reason === "stage" || lim.reason === "streak" ? lockOf(item, progress)?.text : undefined}
                     step={state.step}
                     onBuy={onBuy}
                     onSell={onSell}

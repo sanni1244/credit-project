@@ -29,18 +29,23 @@ function Line({ label, cents, cur, tone }: { label: string; cents: number; cur: 
   );
 }
 
-export default function CountryDialog({ onClose }: { onClose: () => void }) {
-  const { state, runCountry } = useGame();
+/** Manages the country with this item id, or starts a new one when it's null. */
+export default function CountryDialog({ itemId, onClose }: { itemId: number | null; onClose: () => void }) {
+  const { state, runCountry, progress } = useGame();
   const cur = state.currency;
-  const country = state.country;
+  const [currentId, setCurrentId] = useState(itemId);
+  const country = state.countries.find((c) => c.itemId === currentId) ?? null;
+  const running = new Set(state.countries.map((c) => c.itemId));
+  const slotsFull = !country && state.countries.length >= progress.countrySlots;
 
   // Countries the player owns, from the item details already loaded for the receipt.
   const owned = useMemo(() => {
     const map = itemStore.map();
     return Object.keys(state.owned)
       .map((id) => map.get(Number(id)))
-      .filter((it): it is NonNullable<typeof it> => Boolean(it && state.owned[it.i] > 0 && it.category === GAME.country.category));
-  }, [state.owned]);
+      .filter((it): it is NonNullable<typeof it> => Boolean(it && state.owned[it.i] > 0 && it.category === GAME.country.category && !running.has(it.i)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.owned, state.countries]);
   const isPresident = useMemo(() => {
     const map = itemStore.map();
     return Object.keys(state.owned).some((id) => state.owned[id] > 0 && map.get(Number(id))?.n === GAME.country.presidencyItem);
@@ -70,7 +75,8 @@ export default function CountryDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const ready = isPresident && owned.length > 0;
+  const ready = isPresident && owned.length > 0 && !slotsFull;
+  const nextSlotDays = progress.countrySlots * GAME.country.streakPerExtra;
   const name = country?.name ?? picked?.n.replace(/^Buy /, "") ?? "";
 
   return (
@@ -92,7 +98,12 @@ export default function CountryDialog({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      {!country && !ready ? (
+      {slotsFull ? (
+        <div className="space-y-2 px-5 py-5 text-sm text-zinc-600 dark:text-zinc-300">
+          <p>{`You're running ${state.countries.length === 1 ? "a country" : `${state.countries.length} countries`}, which is all you can run for now.`}</p>
+          <p>{`A ${nextSlotDays}-day play streak lets you run one more. Your streak is ${progress.streak} ${progress.streak === 1 ? "day" : "days"}.`}</p>
+        </div>
+      ) : !country && !ready ? (
         <div className="space-y-2 px-5 py-5 text-sm text-zinc-600 dark:text-zinc-300">
           <p>To run a country you need two things:</p>
           <ul className="list-disc space-y-1 pl-5">
@@ -166,14 +177,14 @@ export default function CountryDialog({ onClose }: { onClose: () => void }) {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => act(() => runCountry({ action: country.paused ? "resume" : "pause" }), country.paused ? `${name} is running again` : `${name} is paused`)}
+                    onClick={() => act(() => runCountry({ action: country.paused ? "resume" : "pause", itemId: country.itemId }), country.paused ? `${name} is running again` : `${name} is paused`)}
                     className="btn shrink-0 bg-zinc-100 px-4 text-zinc-900 hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-100"
                   >
                     {country.paused ? "Resume" : "Pause"}
                   </button>
                 </div>
                 {changed && (
-                  <button type="button" disabled={busy} onClick={() => act(() => runCountry({ action: "update", ...policies }), "Changes saved")} className="btn w-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50">
+                  <button type="button" disabled={busy} onClick={() => act(() => runCountry({ action: "update", itemId: country.itemId, ...policies }), "Changes saved")} className="btn w-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50">
                     Save changes
                   </button>
                 )}
@@ -185,7 +196,7 @@ export default function CountryDialog({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 disabled={busy || !picked}
-                onClick={() => picked && act(() => runCountry({ action: "start", itemId: picked.i, ...policies }), `You're running ${name}`)}
+                onClick={() => picked && act(() => runCountry({ action: "start", itemId: picked.i, ...policies }), `You're running ${name}`).then(() => setCurrentId(picked.i))}
                 className="btn w-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50"
               >
                 {name ? `Start running ${name}` : "Start running it"}
@@ -205,7 +216,7 @@ export default function CountryDialog({ onClose }: { onClose: () => void }) {
             onCancel={() => setConfirmStop(false)}
             onConfirm={() => {
               setConfirmStop(false);
-              act(() => runCountry({ action: "stop" }), `You stopped running ${name}`).then(onClose);
+              if (country) act(() => runCountry({ action: "stop", itemId: country.itemId }), `You stopped running ${name}`).then(onClose);
             }}
           />
         )}

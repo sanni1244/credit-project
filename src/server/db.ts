@@ -21,6 +21,11 @@ async function ensureIndexes(db: Db) {
     db.collection("visitorDays").createIndex({ v: 1, d: 1 }, { unique: true }),
     db.collection("visitorDays").createIndex({ d: 1 }),
     db.collection("rateLimits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("messages").createIndex({ ch: 1, at: -1 }),
+    db.collection("messages").createIndex({ pair: 1, at: -1 }),
+    db.collection("blocks").createIndex({ by: 1, who: 1 }, { unique: true }),
+    db.collection("players").createIndex({ balanceCents: -1 }),
+    db.collection("players").createIndex({ lastSeenAt: -1 }),
   ]);
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircle, Trophy } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { moneyParts, moneyWords, percent } from "@/lib/format";
@@ -43,9 +44,9 @@ function Segmented<T extends string | number>({
   );
 }
 
-export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; onAccount: () => void }) {
+export function BalanceBar({ onReceipt, onAccount, onChat, onBoards, chatDot }: { onReceipt: () => void; onAccount: () => void; onChat: () => void; onBoards: () => void; chatDot: boolean }) {
   const { state, balance, spent, income, spentShare, user, ready, syncing, dispatch } = useGame();
-  const pct = spentShare * 100;
+  const pct = Math.min(100, spentShare * 100);
   const owned = Object.keys(state.owned).length;
   const cur = state.currency;
   const bar = useRef<HTMLElement>(null);
@@ -112,7 +113,7 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 sm:gap-5 sm:py-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
-              <p className="hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-200 sm:block">Money left</p>
+              <p className={`hidden text-[10px] font-semibold uppercase tracking-[0.16em] sm:block ${balance < 0 ? "text-rose-200" : "text-emerald-200"}`}>{balance < 0 ? "In debt" : "Money left"}</p>
               {syncing && <Spinner className="h-3 w-3 self-center text-emerald-200" label="Saving" />}
             </div>
             {ready ? (
@@ -121,7 +122,7 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
                   value={balance}
                   format={(n) => {
                     const p = moneyParts(n, cur, "words");
-                    return `${p.symbol}${p.number}${p.unit ? ` ${p.unit}` : ""}`;
+                    return `${p.neg ? "-" : ""}${p.symbol}${p.number}${p.unit ? ` ${p.unit}` : ""}`;
                   }}
                 />
               </span>
@@ -172,6 +173,23 @@ export function BalanceBar({ onReceipt, onAccount }: { onReceipt: () => void; on
                 </m.button>
               )}
             </AnimatePresence>
+            <button
+              type="button"
+              onClick={onBoards}
+              aria-label="Leaderboards"
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/10 ring-1 ring-white/15 transition-colors hover:bg-white/20"
+            >
+              <Trophy aria-hidden className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onChat}
+              aria-label={chatDot ? "Chat, new messages" : "Chat"}
+              className="relative grid h-9 w-9 place-items-center rounded-full bg-white/10 ring-1 ring-white/15 transition-colors hover:bg-white/20"
+            >
+              <MessageCircle aria-hidden className="h-4 w-4" />
+              {chatDot && <span aria-hidden className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-emerald-900" />}
+            </button>
             <button
               type="button"
               onClick={onAccount}

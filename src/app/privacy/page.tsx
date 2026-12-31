@@ -23,7 +23,13 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>If you make an account:</strong> your email, display name, a scrambled (hashed) form of your password, your game
-            save (what you own, whether earning is on, your companies&apos; and country&apos;s names and settings, your daily reward streak, and random events you haven&apos;t read yet), when you confirmed your age, and which version of the Terms you accepted. We never store your actual password.
+            save (what you own, whether earning is on, your companies&apos; and country&apos;s names and settings, your daily reward amounts and streak, your play streak, time spent online for random events, when you were last seen, and random events you haven&apos;t read yet), when you confirmed your age, and which version of the Terms you accepted. We never store your actual password.
+          </li>
+          <li>
+            <strong>Chat:</strong> messages you send, who they went to, when, and any reports on them; players you block; and when
+            you were last online, so other players can see who is online to message. Other players see your display name next to
+            your messages, and on the leaderboards with your game balance if you&apos;re on one. Reported and deleted messages are kept
+            so we can deal with abuse.
           </li>
           <li>
             <strong>Visitor counts:</strong> a random ID in your browser lets us count how many people are playing right now, today

@@ -313,16 +313,30 @@ export function countryMonthOf(plan: Partial<CountryPolicies> & { gdpUsd: number
 
 // ---------- daily reward ----------
 
-export type Daily = { last: string; streak: number };
+export type Daily = { last: string; streak: number; ladder?: number[] };
 
 const prevDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * A daily reward ladder of its own for each new player: every rung is the standard amount moved up or
+ * down by up to 40%, rounded to a tidy figure, and never lower than the rung before it.
+ */
+export function makeLadder(rand: () => number = Math.random): number[] {
+  const out: number[] = [];
+  for (const usd of GAME.dailyRewardUsd) {
+    const raw = usd * (0.6 + rand() * 0.8);
+    const step = 10 ** Math.floor(Math.log10(raw)) / 2;
+    out.push(Math.max(out.at(-1) ?? 0, Math.round(raw / step) * step));
+  }
+  return out;
+}
 
 /** Where the daily reward stands today: the streak it would make and what it pays. */
 export function dailyState(d: Daily | null | undefined, today: string) {
   const claimedToday = d?.last === today;
   const streakNow = !d ? 0 : d.last === today || d.last === prevDay(today) ? d.streak : 0;
   const nextStreak = claimedToday ? streakNow : streakNow + 1;
-  const table = GAME.dailyRewardUsd;
+  const table = d?.ladder?.length ? d.ladder : GAME.dailyRewardUsd;
   const rewardUsd = table[Math.min(nextStreak, table.length) - 1] ?? table[0];
   return { claimedToday, streak: streakNow, nextStreak, rewardUsd };
 }

@@ -1,13 +1,15 @@
 import "server-only";
 import { ObjectId, type Db } from "mongodb";
 import { GAME } from "@/config/game";
-import { buyLimit, dayKey, fortuneCents, gateCents, maxBalanceCents, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
+import { buyLimit, dayKey, fortuneCents, gateCents, moneyOf, ownedGroupsOf, priceCents, sellCents, type BlockReason } from "@/lib/rules";
+import { awayHours, bumpStreak, countrySlots, stageOf, streakNow, type Progress, type Streak } from "@/lib/progress";
 import {
-  conductOf, countryMonthOf, dailyState, incomePerHourCents, levelOf, monthOf, withCountryPolicies, withPolicies,
+  conductOf, countryMonthOf, dailyState, incomePerHourCents, levelOf, makeLadder, monthOf, withCountryPolicies, withPolicies,
   type Company, type CompanySize, type CompanyType, type Country, type CountryPolicies, type Daily, type Policies, type Points,
 } from "@/lib/conduct";
 import { getItems } from "./catalogue";
-import { nextEventDelayMs, rollEvent, type GameEvent } from "./events";
+import { EVENT_EVERY_MS, rollEvent, type GameEvent } from "./events";
+import type { Item } from "@/lib/catalogue-types";
 import { HttpError } from "./http";
 
 export type PlayerDoc = {
@@ -28,16 +30,23 @@ export type PlayerDoc = {
   daily?: Daily;
   /** All money that came in on top of the fortune: earning, rewards, good events and profits. */
   incomeCents?: number;
-  /** When the next random event can happen (ms), and events waiting to be shown. */
-  nextEventAt?: number;
+  /** Events waiting to be shown. */
   events?: GameEvent[];
-  /** The country the player is running, if any. */
+  /** Time spent online since the last random event (ms), and when the player was last seen (ms). */
+  onlineMs?: number;
+  lastSeenAt?: number;
+  /** Days in a row with play, for the progression locks. */
+  play?: Streak;
+  /** Countries the player is running. `country` is the older single slot. */
+  countries?: Country[];
   country?: Country | null;
   /** Points kept from companies and countries the player closed. */
   pastPoints?: Points;
   createdAt: Date;
   updatedAt: Date;
 };
+
+const freshDaily = (): Daily => ({ last: "", streak: 0, ladder: makeLadder() });
 
 const fresh = (userId: ObjectId): PlayerDoc => ({
   _id: userId,
@@ -46,6 +55,7 @@ const fresh = (userId: ObjectId): PlayerDoc => ({
   today: { day: dayKey(), counts: {} },
   version: 0,
   importedGuest: false,
+  daily: freshDaily(),
   createdAt: new Date(),
   updatedAt: new Date(),
 });
@@ -59,8 +69,10 @@ export const publicPlayer = (p: PlayerDoc) => ({
   earnOn: Boolean(p.earnOn),
   incomePerHourCents: p.incomeRate ?? 0,
   companies: companiesOf(p),
-  country: p.country ? withCountryPolicies(p.country) : null,
+  countries: countriesOf(p),
   events: p.events ?? [],
+  streak: streakNow(p.play, dayKey()),
+  countrySlots: countrySlots(streakNow(p.play, dayKey())),
   incomeCents: incomeOf(p),
   extraPoints: extraPointsOf(p),
   daily: dailyState(p.daily, dayKey()),
@@ -72,62 +84,74 @@ export function companiesOf(p: Pick<PlayerDoc, "companies" | "company">): { smal
   return { small: fix(p.companies?.small ?? legacy), mega: fix(p.companies?.mega) };
 }
 
+export function countriesOf(p: Pick<PlayerDoc, "countries" | "country">): Country[] {
+  const list = p.countries ?? (p.country ? [p.country] : []);
+  return list.map(withCountryPolicies);
+}
+
 /** Points that don't come from owned items: closed companies plus the open ones. */
-export function extraPointsOf(p: Pick<PlayerDoc, "companies" | "company" | "country" | "pastPoints">): Points {
+export function extraPointsOf(p: Pick<PlayerDoc, "companies" | "company" | "country" | "countries" | "pastPoints">): Points {
   const c = companiesOf(p);
-  const open = [c.small, c.mega, p.country ?? null];
+  const open = [c.small, c.mega, ...countriesOf(p)];
   return {
     good: (p.pastPoints?.good ?? 0) + open.reduce((n, x) => n + (x?.good ?? 0), 0),
     bad: (p.pastPoints?.bad ?? 0) + open.reduce((n, x) => n + (x?.bad ?? 0), 0),
   };
 }
 
-const MAX_BALANCE_CENTS = maxBalanceCents;
-
 /** Income so far; older saves didn't count it, so anything above the fortune counts as income. */
 const incomeOf = (p: Pick<PlayerDoc, "incomeCents" | "balanceCents">) => p.incomeCents ?? Math.max(0, p.balanceCents - fortuneCents);
 
-/** Adds money that came in (capped at the most anyone can hold) and counts it as income. */
+/** Adds money that came in and counts it as income. There's no top limit, and a loss can go below zero. */
 function credit<T extends Pick<PlayerDoc, "incomeCents" | "balanceCents">>(p: T, cents: number): T {
-  if (cents <= 0) return { ...p, balanceCents: Math.max(0, p.balanceCents + cents) };
-  const balanceCents = Math.min(MAX_BALANCE_CENTS, p.balanceCents + cents);
-  return { ...p, balanceCents, incomeCents: incomeOf(p) + (balanceCents - p.balanceCents) };
+  if (cents <= 0) return { ...p, balanceCents: p.balanceCents + cents };
+  return { ...p, balanceCents: p.balanceCents + cents, incomeCents: incomeOf(p) + cents };
 }
 
-/** Pays in income earned since the last change, if the switch is on (capped for time away). */
+const HOUR_MS = 3_600_000;
+
+/** Pays in income earned since the last change, if the switch is on (slower, then stopped, while away). */
 function settleIncome(p: PlayerDoc, now = new Date()): PlayerDoc {
   if (!p.earnOn || !p.incomeRate) return { ...p, earnSince: now };
   const since = p.earnSince ? p.earnSince.getTime() : now.getTime();
-  const hours = Math.min(GAME.earning.maxOfflineHours, Math.max(0, (now.getTime() - since) / 3_600_000));
-  const paid = Math.floor(p.incomeRate * hours);
+  const paid = Math.floor(p.incomeRate * awayHours((now.getTime() - since) / HOUR_MS));
   return { ...credit(p, paid), earnSince: now };
 }
 
 const MONTH_MS = GAME.company.secondsPerMonth * 1000;
 
+/** Months to run since `since`: one per real minute, slower once you've been away a while. */
+function monthsSince(since: number, now: number) {
+  const elapsed = Math.max(0, now - since);
+  if (elapsed <= GAME.away.fullHours * HOUR_MS) {
+    const months = Math.floor(elapsed / MONTH_MS);
+    return { months, next: since + months * MONTH_MS };
+  }
+  return { months: Math.floor((awayHours(elapsed / HOUR_MS) * HOUR_MS) / MONTH_MS), next: now };
+}
+
+/** How many months the balance can pay for (the last one may tip it below zero). */
+const affordableMonths = (balanceCents: number, netCents: number) => (balanceCents <= 0 ? 0 : Math.ceil(balanceCents / netCents));
+
 /** Runs every open company for the months that passed in real time, paid from (or into) the balance. */
 function settleCompanies(p: PlayerDoc, now = Date.now()): PlayerDoc {
   const companies = companiesOf(p);
   let acc: Pick<PlayerDoc, "incomeCents" | "balanceCents"> = { balanceCents: p.balanceCents, incomeCents: incomeOf(p) };
-  const maxMonths = Math.floor((GAME.company.maxAwayHours * 3_600_000) / MONTH_MS);
   for (const size of ["small", "mega"] as const) {
     const c = companies[size];
     if (!c || c.paused) continue;
     const since = c.since ?? now;
-    const elapsed = Math.floor((now - since) / MONTH_MS);
-    if (elapsed <= 0) {
-      if (c.since === undefined) companies[size] = { ...c, since };
+    const run = monthsSince(since, now);
+    if (run.months <= 0) {
+      companies[size] = { ...c, since: run.next };
       continue;
     }
     const m = monthOf(c);
-    let months = Math.min(elapsed, maxMonths);
+    let months = run.months;
     let outOfMoney = false;
-    if (m.netCents > 0) {
-      const affordable = Math.floor(acc.balanceCents / m.netCents);
-      if (affordable < months) {
-        months = affordable;
-        outOfMoney = true;
-      }
+    if (m.netCents > 0 && affordableMonths(acc.balanceCents, m.netCents) < months) {
+      months = affordableMonths(acc.balanceCents, m.netCents);
+      outOfMoney = true;
     }
     const net = m.netCents * months;
     acc = credit(acc, -net);
@@ -137,65 +161,82 @@ function settleCompanies(p: PlayerDoc, now = Date.now()): PlayerDoc {
       spentCents: c.spentCents + net,
       good: c.good + m.good * months,
       bad: c.bad + m.bad * months,
-      since: outOfMoney || elapsed > maxMonths ? now : since + months * MONTH_MS,
+      since: outOfMoney ? now : run.next,
       ...(outOfMoney ? { paused: true, outOfMoney: true } : {}),
     };
   }
   return { ...p, ...acc, companies, company: null };
 }
 
-/** Runs the player's country for the months that passed, the same way as companies. */
-function settleCountry(p: PlayerDoc, now = Date.now()): PlayerDoc {
-  const c = p.country;
-  if (!c || c.paused) return p;
-  const since = c.since ?? now;
-  const elapsed = Math.floor((now - since) / MONTH_MS);
-  if (elapsed <= 0) return c.since === undefined ? { ...p, country: { ...c, since } } : p;
-  const maxMonths = Math.floor((GAME.company.maxAwayHours * 3_600_000) / MONTH_MS);
-  const m = countryMonthOf(c);
-  let months = Math.min(elapsed, maxMonths);
-  let outOfMoney = false;
-  if (m.netCents > 0) {
-    const affordable = Math.floor(p.balanceCents / m.netCents);
-    if (affordable < months) {
-      months = affordable;
+/** Runs each country for the months that passed, the same way as companies. */
+function settleCountries(p: PlayerDoc, now = Date.now()): PlayerDoc {
+  let acc: PlayerDoc = { ...p, countries: countriesOf(p), country: null };
+  const out: Country[] = [];
+  for (const c of acc.countries ?? []) {
+    if (c.paused) {
+      out.push(c);
+      continue;
+    }
+    const since = c.since ?? now;
+    const run = monthsSince(since, now);
+    if (run.months <= 0) {
+      out.push({ ...c, since: run.next });
+      continue;
+    }
+    const m = countryMonthOf(c);
+    let months = run.months;
+    let outOfMoney = false;
+    if (m.netCents > 0 && affordableMonths(acc.balanceCents, m.netCents) < months) {
+      months = affordableMonths(acc.balanceCents, m.netCents);
       outOfMoney = true;
     }
-  }
-  const net = m.netCents * months;
-  return {
-    ...credit(p, -net),
-    country: {
+    const net = m.netCents * months;
+    acc = credit(acc, -net);
+    out.push({
       ...c,
       months: c.months + months,
       spentCents: c.spentCents + net,
       cutCents: c.cutCents + m.cutCents * months,
       good: c.good + m.good * months,
       bad: c.bad + m.bad * months,
-      since: outOfMoney || elapsed > maxMonths ? now : since + months * MONTH_MS,
+      since: outOfMoney ? now : run.next,
       ...(outOfMoney ? { paused: true, outOfMoney: true } : {}),
-    },
-  };
+    });
+  }
+  return { ...acc, countries: out };
 }
 
-/** When its time has come, a random event happens and waits for the player to read it. */
-function maybeEvent(p: PlayerDoc, items: Map<number, import("@/lib/catalogue-types").Item>, now = Date.now()): PlayerDoc {
-  if (p.nextEventAt === undefined) return { ...p, nextEventAt: now + nextEventDelayMs() };
-  if (now < p.nextEventAt) return p;
-  const waiting = p.events ?? [];
-  const next = { ...p, nextEventAt: now + nextEventDelayMs() };
-  if (waiting.length >= GAME.events.maxWaiting) return next;
+/**
+ * Counts time online and, for every 6 minutes of it, a random event happens and waits to be read.
+ * Coming back after more than 12 hours away, one thing has gone wrong while you were gone.
+ */
+function onlineTick(p: PlayerDoc, items: Map<number, Item>, now = Date.now()): PlayerDoc {
+  const last = p.lastSeenAt;
+  const gap = last === undefined ? 0 : Math.max(0, now - last);
+  let out: PlayerDoc = { ...p, lastSeenAt: now };
+  let onlineMs = (p.onlineMs ?? 0) + (gap <= GAME.events.maxGapSeconds * 1000 ? gap : 0);
   const c = companiesOf(p);
-  const ev = rollEvent({
-    balanceCents: p.balanceCents,
-    owned: p.owned,
-    items,
-    companies: [c.small, c.mega].filter((x): x is Company => Boolean(x)),
-    country: p.country,
-    incomePerHourCents: p.earnOn ? p.incomeRate : 0,
-  });
-  if (!ev) return next;
-  return { ...credit(next, ev.amountCents), events: [...waiting, ev] };
+  const roll = (troubleOnly: boolean) =>
+    rollEvent({
+      balanceCents: out.balanceCents,
+      owned: p.owned,
+      items,
+      companies: [c.small, c.mega].filter((x): x is Company => Boolean(x)),
+      countries: countriesOf(p),
+      incomePerHourCents: p.earnOn ? p.incomeRate : 0,
+      troubleOnly,
+    });
+  const add = (ev: GameEvent | null, away = false) => {
+    const waiting = out.events ?? [];
+    if (!ev || waiting.length >= GAME.events.maxWaiting) return;
+    out = { ...credit(out, ev.amountCents), events: [...waiting, away ? { ...ev, away: true } : ev] };
+  };
+  if (last !== undefined && gap > GAME.away.calmHours * HOUR_MS) add(roll(true), true);
+  if (onlineMs >= EVENT_EVERY_MS) {
+    onlineMs -= EVENT_EVERY_MS;
+    add(roll(false));
+  }
+  return { ...out, onlineMs: Math.min(onlineMs, EVENT_EVERY_MS) };
 }
 
 /** Marks an event as read. */
@@ -213,7 +254,7 @@ export async function loadPlayer(db: Db, userId: ObjectId): Promise<PlayerDoc> {
 }
 
 type Changed = {
-  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "country" | "pastPoints" | "daily" | "events" | "incomeCents">>;
+  next: Partial<Pick<PlayerDoc, "balanceCents" | "owned" | "today" | "importedGuest" | "earnOn" | "companies" | "countries" | "pastPoints" | "daily" | "events" | "incomeCents">>;
   result: unknown;
 };
 type Change = (p: PlayerDoc) => Changed | Promise<Changed>;
@@ -226,8 +267,14 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
   const col = db.collection<PlayerDoc>("players");
   for (let attempt = 0; attempt < 5; attempt++) {
     const p0 = await loadPlayer(db, userId);
-    const settled = settleCountry(settleCompanies(settleIncome(p0)));
-    const p = maybeEvent(settled, await getItems(Object.keys(settled.owned).map(Number)));
+    const settled = settleCountries(settleCompanies(settleIncome(p0)));
+    const ticked = onlineTick(settled, await getItems(Object.keys(settled.owned).map(Number)));
+    // Every visit counts towards the play streak, and every player gets a daily reward ladder of their own.
+    const p: PlayerDoc = {
+      ...ticked,
+      play: bumpStreak(ticked.play, dayKey()),
+      daily: ticked.daily?.ladder ? ticked.daily : { ...(ticked.daily ?? { last: "", streak: 0 }), ladder: makeLadder() },
+    };
     const { next, result } = await change(p);
     const owned = next.owned ?? p.owned;
     const items = await getItems(Object.keys(owned).map(Number));
@@ -236,9 +283,13 @@ async function mutate(db: Db, userId: ObjectId, change: Change) {
       earnSince: p.earnSince,
       companies: companiesOf(p),
       company: null,
-      country: p.country ?? null,
+      country: null,
+      countries: countriesOf(p),
       events: p.events ?? [],
-      nextEventAt: p.nextEventAt,
+      onlineMs: p.onlineMs ?? 0,
+      lastSeenAt: p.lastSeenAt,
+      play: p.play,
+      daily: p.daily,
       incomeCents: incomeOf(p),
       ...next,
       incomeRate: incomePerHourCents(owned, items),
@@ -274,14 +325,18 @@ export async function trade(
     let qty: number;
     let reason: BlockReason | undefined;
     let balanceCents = p.balanceCents;
-    let closedCountry = false;
+    let closedCountry: Country | undefined;
     const owned = { ...p.owned };
     const counts = { ...today.counts };
 
     if (side === "buy") {
       const pts = conductOf(owned, items, extraPointsOf(p));
+      const progress: Progress = {
+        stage: stageOf(owned, items, moneyOf({ balanceCents, incomeCents: incomeOf(p) }).spentCents),
+        streak: streakNow(p.play, dayKey()),
+      };
       const lim = buyLimit(
-        { balanceCents, owned, today, signedUp: true, adultAllowed: adultOk, notoriety: levelOf(pts.bad), saint: levelOf(pts.good) },
+        { balanceCents, owned, today, signedUp: true, adultAllowed: adultOk, notoriety: levelOf(pts.bad), saint: levelOf(pts.good), progress },
         item,
         want,
         ownedGroupsOf(owned, items),
@@ -296,17 +351,19 @@ export async function trade(
     } else {
       qty = Math.min(have, want);
       balanceCents += sellCents(item) * qty;
-      if (p.country && p.country.itemId === item.i && have - qty <= 0) closedCountry = true;
+      if (have - qty <= 0) closedCountry = countriesOf(p).find((c) => c.itemId === item.i);
       if (have - qty > 0) owned[key] = have - qty;
       else delete owned[key];
     }
-    if (balanceCents < 0 || balanceCents > MAX_BALANCE_CENTS) throw new HttpError(409, "bad_balance");
+    if (side === "buy" && qty > 0 && balanceCents < 0) throw new HttpError(409, "bad_balance");
     return {
       next: {
         balanceCents,
         owned,
         today: { day: today.day, counts },
-        ...(closedCountry && p.country ? { country: null, pastPoints: addPoints(p.pastPoints, p.country) } : {}),
+        ...(closedCountry
+          ? { countries: countriesOf(p).filter((c) => c.itemId !== item.i), pastPoints: addPoints(p.pastPoints, closedCountry) }
+          : {}),
       },
       result: { qty, reason },
     };
@@ -333,10 +390,11 @@ function publicPlayerFresh() {
     today: { day: dayKey(), counts: {} },
     earnOn: false,
     companies: { small: null, mega: null },
-    country: null,
+    countries: [],
     events: [],
     incomeCents: 0,
     pastPoints: { good: 0, bad: 0 },
+    daily: freshDaily(),
   };
 }
 
@@ -400,17 +458,28 @@ const addPoints = (past: Points | undefined, x: Points): Points => ({ good: (pas
 
 export type CountryAction =
   | ({ action: "start"; itemId: number } & Partial<CountryPolicies>)
-  | ({ action: "update" } & Partial<CountryPolicies>)
-  | { action: "pause" }
-  | { action: "resume" }
-  | { action: "stop" };
+  | ({ action: "update"; itemId: number } & Partial<CountryPolicies>)
+  | { action: "pause"; itemId: number }
+  | { action: "resume"; itemId: number }
+  | { action: "stop"; itemId: number };
 
-/** Start, change, pause or stop running a country you own. Needs the Presidency item. */
+/**
+ * Start, change, pause or stop running a country you own. Needs the Presidency item.
+ * One country to start with; every 30 days in a row of play lets you run one more.
+ */
 export function countryAction(db: Db, userId: ObjectId, a: CountryAction) {
   return mutate(db, userId, async (p) => {
-    const c = p.country ?? null;
+    const list = countriesOf(p);
+    const c = list.find((x) => x.itemId === a.itemId) ?? null;
+    const put = (next: Country | null) => list.flatMap((x) => (x.itemId === a.itemId ? (next ? [next] : []) : [x]));
     if (a.action === "start") {
-      if (c) throw new HttpError(409, "has_country", "You already run a country. Stop running it first.");
+      if (c) throw new HttpError(409, "has_country", "You already run this country.");
+      const streak = streakNow(p.play, dayKey());
+      const slots = countrySlots(streak);
+      if (list.length >= slots) {
+        const days = slots * GAME.country.streakPerExtra;
+        throw new HttpError(409, "country_slots", `You can run ${slots === 1 ? "one country" : `${slots} countries`} for now. A ${days}-day play streak lets you run one more (you have ${streak}).`);
+      }
       const items = await getItems([a.itemId, ...Object.keys(p.owned).map(Number)]);
       const item = items.get(a.itemId);
       if (!item || item.category !== GAME.country.category) throw new HttpError(400, "not_country", "That isn't a country.");
@@ -432,21 +501,22 @@ export function countryAction(db: Db, userId: ObjectId, a: CountryAction) {
         bad: 0,
         since: Date.now(),
       });
-      return { next: { country }, result: null };
+      return { next: { countries: [...list, country] }, result: null };
     }
-    if (!c) throw new HttpError(404, "no_country", "You aren't running a country.");
+    if (!c) throw new HttpError(404, "no_country", "You aren't running that country.");
     if (a.action === "update") {
-      const { action: _a, ...changes } = a;
+      const { action: _a, itemId: _i, ...changes } = a;
       void _a;
+      void _i;
       const defined = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
-      return { next: { country: withCountryPolicies({ ...c, ...defined }) }, result: null };
+      return { next: { countries: put(withCountryPolicies({ ...c, ...defined })) }, result: null };
     }
     if (a.action === "pause" || a.action === "resume") {
       const running = a.action === "resume";
       if (running && countryMonthOf(c).netCents > p.balanceCents) throw new HttpError(400, "funds", "Not enough money to run the country for a month.");
-      return { next: { country: { ...c, paused: !running, outOfMoney: false, since: Date.now() } }, result: null };
+      return { next: { countries: put({ ...c, paused: !running, outOfMoney: false, since: Date.now() }) }, result: null };
     }
-    return { next: { country: null, pastPoints: addPoints(p.pastPoints, c) }, result: null };
+    return { next: { countries: put(null), pastPoints: addPoints(p.pastPoints, c) }, result: null };
   });
 }
 
@@ -457,8 +527,9 @@ export function claimDaily(db: Db, userId: ObjectId) {
     const d = dailyState(p.daily, today);
     if (d.claimedToday) throw new HttpError(409, "claimed", "You've already had today's reward. Come back tomorrow.");
     const cents = Math.round(d.rewardUsd * 100);
+    const paid = credit(p, cents);
     return {
-      next: { daily: { last: today, streak: d.nextStreak }, ...credit(p, cents) },
+      next: { balanceCents: paid.balanceCents, incomeCents: paid.incomeCents, daily: { ...p.daily, last: today, streak: d.nextStreak } },
       result: { rewardCents: cents, streak: d.nextStreak },
     };
   });
@@ -482,20 +553,33 @@ export async function importGuest(
     const today = rollDay(p);
     const counts: Record<string, number> = { ...today.counts };
     let imported = 0;
-    for (const [id, n] of Object.entries(guestOwned)) {
-      const item = items.get(Number(id));
-      if (!item) continue;
-      const lim = buyLimit(
-        { balanceCents, owned, today: { day: today.day, counts }, signedUp: false, adultAllowed: adultOk },
-        item,
-        n,
-        ownedGroupsOf(owned, items),
-      );
-      if (lim.qty <= 0) continue;
-      balanceCents -= priceCents(item) * lim.qty;
-      owned[id] = lim.qty;
-      counts[id] = (counts[id] ?? 0) + lim.qty;
-      imported += lim.qty;
+    // Items open up in stages (a home first, and so on), so go round a few times: each pass can
+    // unlock items the one before couldn't take yet.
+    const pending = new Map(Object.entries(guestOwned));
+    const streak = streakNow(p.play, dayKey());
+    for (let pass = 0, moved = true; pass < 6 && moved && pending.size; pass++) {
+      moved = false;
+      const progress: Progress = { stage: stageOf(owned, items, fortuneCents - balanceCents), streak };
+      for (const [id, n] of pending) {
+        const item = items.get(Number(id));
+        if (!item) {
+          pending.delete(id);
+          continue;
+        }
+        const lim = buyLimit(
+          { balanceCents, owned, today: { day: today.day, counts }, signedUp: false, adultAllowed: adultOk, progress },
+          item,
+          n,
+          ownedGroupsOf(owned, items),
+        );
+        if (lim.qty <= 0) continue;
+        balanceCents -= priceCents(item) * lim.qty;
+        owned[id] = lim.qty;
+        counts[id] = (counts[id] ?? 0) + lim.qty;
+        imported += lim.qty;
+        pending.delete(id);
+        moved = true;
+      }
     }
     if (fortuneCents - balanceCents > gateCents) throw new HttpError(400, "guest_limit");
     return { next: { balanceCents, owned, today: { day: today.day, counts }, importedGuest: true }, result: { imported } };

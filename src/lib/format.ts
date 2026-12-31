@@ -2,7 +2,11 @@ import { GAME } from "@/config/game";
 
 export type Currency = "USD" | "NGN";
 
+// There's no top limit on money, so the units go well past anything a player is likely to reach.
 const UNITS: [size: number, short: string, word: string][] = [
+  [1e24, "Sp", "septillion"],
+  [1e21, "Sx", "sextillion"],
+  [1e18, "Qi", "quintillion"],
   [1e15, "Qa", "quadrillion"],
   [1e12, "T", "trillion"],
   [1e9, "B", "billion"],
@@ -30,7 +34,8 @@ export function moneyParts(usd: number, currency: Currency = "USD", mode: "compa
       if (abs >= size) {
         const n = abs / size;
         const digits = n >= 100 ? 0 : n >= 10 ? 1 : 2;
-        return { ...base, number: trim(n.toFixed(digits)), unit: mode === "words" ? word : short };
+        const number = n >= 1000 ? Math.round(n).toLocaleString("en-US") : trim(n.toFixed(digits));
+        return { ...base, number, unit: mode === "words" ? word : short };
       }
     }
   }

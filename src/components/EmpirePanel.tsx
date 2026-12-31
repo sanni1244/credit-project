@@ -32,8 +32,8 @@ function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
 const label = "text-[11px] font-semibold uppercase tracking-[0.14em]";
 const smallBtn = "h-8 rounded-lg px-3 text-xs font-semibold transition-colors disabled:opacity-50";
 
-export function EmpirePanel({ onCompany, onCountry, onSignUp }: { onCompany: (size: CompanySize) => void; onCountry: () => void; onSignUp: () => void }) {
-  const { state, user, setEarning, claimDaily, ready } = useGame();
+export function EmpirePanel({ onCompany, onCountry, onSignUp }: { onCompany: (size: CompanySize) => void; onCountry: (itemId: number | null) => void; onSignUp: () => void }) {
+  const { state, user, setEarning, claimDaily, ready, progress } = useGame();
   const [claiming, setClaiming] = useState(false);
   const cur = state.currency;
   const perHour = state.incomePerHourCents / 100;
@@ -98,7 +98,7 @@ export function EmpirePanel({ onCompany, onCountry, onSignUp }: { onCompany: (si
                 {perHour <= 0
                   ? "Buy a school or the Presidency to start earning."
                   : state.earnOn
-                    ? `Paid in every minute, up to ${GAME.earning.maxOfflineHours} hours while you're away.`
+                    ? `Paid in every minute. Away, it slows after ${GAME.away.fullHours} hours and stops at ${GAME.away.calmHours}.`
                     : "Turn this on to get paid."}
               </p>
             </>
@@ -142,24 +142,42 @@ export function EmpirePanel({ onCompany, onCountry, onSignUp }: { onCompany: (si
           <p className={`${label} text-sky-700 dark:text-sky-300`}>Your country</p>
           {!user ? (
             <SignUpNote text="Sign up to run a country you own." onSignUp={onSignUp} />
-          ) : state.country ? (
-            <>
-              <p className="mt-1 truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">{state.country.name}</p>
-              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{`${state.country.months.toLocaleString()} months · ${state.country.paused ? "paused" : "running"}`}</p>
-              <button type="button" onClick={onCountry} className={`${smallBtn} mt-2 w-full bg-zinc-100 text-zinc-800 hover:bg-zinc-200 dark:bg-white/10 dark:text-zinc-100`}>
-                Manage
-              </button>
-            </>
           ) : (
             <>
-              <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">Own the Presidency and a country, then set its taxes and run it.</p>
-              <button type="button" onClick={onCountry} className={`${smallBtn} mt-2 w-full bg-sky-600 text-white hover:bg-sky-500`}>
-                Run a country
-              </button>
+              {state.countries.map((c) => (
+                <div key={c.itemId} className="mt-1 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">{c.name}</p>
+                    <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{`${c.months.toLocaleString()} months · ${c.paused ? "paused" : "running"}`}</p>
+                  </div>
+                  <button type="button" onClick={() => onCountry(c.itemId)} className={`${smallBtn} shrink-0 bg-zinc-100 text-zinc-800 hover:bg-zinc-200 dark:bg-white/10 dark:text-zinc-100`}>
+                    Manage
+                  </button>
+                </div>
+              ))}
+              {state.countries.length === 0 && (
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">Own the Presidency and a country, then set its taxes and run it.</p>
+              )}
+              {state.countries.length < progress.countrySlots ? (
+                <button type="button" onClick={() => onCountry(null)} className={`${smallBtn} mt-2 w-full bg-sky-600 text-white hover:bg-sky-500`}>
+                  {state.countries.length ? "Run another country" : "Run a country"}
+                </button>
+              ) : (
+                <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {`A ${progress.countrySlots * GAME.country.streakPerExtra}-day play streak lets you run one more.`}
+                </p>
+              )}
             </>
           )}
         </div>
       </div>
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <span>
+          <span className="font-semibold text-zinc-700 dark:text-zinc-200">{progress.stageName}</span>
+          {progress.next ? ` · next: ${progress.next.replace(/ first$/, "").toLowerCase()}` : " · every stage unlocked"}
+        </span>
+        {user && <span>{`Play streak: ${progress.streak} ${progress.streak === 1 ? "day" : "days"}`}</span>}
+      </p>
     </section>
   );
 

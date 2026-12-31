@@ -11,9 +11,6 @@ export const GAME = {
   // Items priced above this can't be bought for now (big companies, countries, planets).
   maxBuyPriceUsd: 50_000_000_000,
 
-  // Most game money a player can hold, so sums stay exact (whole cents well inside safe integers).
-  maxBalanceUsd: 10_000_000_000_000,
-
   // Largest quantity one buy or sell request can ask for.
   maxQtyPerRequest: 1_000_000,
 
@@ -27,7 +24,6 @@ export const GAME = {
   // the player's earning switch is on. Signed-in players only; the server keeps the clock.
   earning: {
     pctPer5Min: 1,
-    maxOfflineHours: 12,
     // Items that earn sell back for this share of their price, so buy-earn-sell isn't free.
     sellBackShare: 0.9,
   },
@@ -48,7 +44,6 @@ export const GAME = {
     // Open companies run by themselves: one game month every this many real seconds,
     // and no more than this many hours of running while you're away.
     secondsPerMonth: 60,
-    maxAwayHours: 12,
     overheadPerStaffUsd: 1_500, // office, tools and the rest, per person per month
     sizes: {
       // Mega companies pay a little more, cost more to run and sell more per person.
@@ -57,17 +52,35 @@ export const GAME = {
     },
   },
 
-  // Running a country you own. Needs the Presidency item. One country at a time, in real time like companies.
+  // Running a country you own. Needs the Presidency item. One country to start, in real time like companies.
   country: {
     category: "Countries (estimate)",
     presidencyItem: "Buy the Presidency (satire)",
+    // Run one country at a time; every this many days in a row lets you run one more.
+    streakPerExtra: 30,
   },
 
-  // Random events: one happens every few minutes at random while you play, good or bad.
+  // Random events: one for every 6 minutes you spend in the game, good or bad.
   events: {
-    minMinutes: 3,
-    maxMinutes: 9,
+    onlineMinutes: 6,
     maxWaiting: 5, // events kept for you to read if you're away
+    // A tick counts as time online only if the one before it was this recent.
+    maxGapSeconds: 150,
+  },
+
+  // Time away: companies, countries and earning keep their full pace for the first 4 hours,
+  // run calmly (at half pace, no events) up to 12 hours, then stop. Back after more than 12 hours,
+  // something has usually gone wrong while you were gone: one bad event waits for you.
+  away: {
+    fullHours: 4,
+    calmHours: 12,
+    calmPace: 0.5,
+  },
+
+  // Leaderboards: richest only lists players above this; poorest lists players below zero.
+  leaderboard: {
+    richMinUsd: 5_000_000_000_000,
+    size: 50,
   },
 
   // Daily reward for signed-in players, by streak day (day 7 and later pay the last amount).

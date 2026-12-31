@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { GameProvider, useGame } from "@/lib/game";
+import { useChatDot } from "@/lib/chat";
 import { useHeartbeat } from "@/lib/use-heartbeat";
 import { BalanceBar } from "./BalanceBar";
 import { CatalogueBrowser } from "./CatalogueBrowser";
@@ -19,6 +20,8 @@ const SignupGate = dynamic(() => import("./SignupGate"), { ssr: false });
 const TermsGate = dynamic(() => import("./TermsGate"), { ssr: false });
 const CompanyDialog = dynamic(() => import("./CompanyDialog"), { ssr: false });
 const CountryDialog = dynamic(() => import("./CountryDialog"), { ssr: false });
+const ChatDialog = dynamic(() => import("./ChatDialog"), { ssr: false });
+const LeaderboardDialog = dynamic(() => import("./LeaderboardDialog"), { ssr: false });
 const EventCard = dynamic(() => import("./EventCard"), { ssr: false });
 
 export function Game() {
@@ -39,8 +42,12 @@ function GameScreen() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [companyOpen, setCompanyOpen] = useState<CompanySize | null>(null);
-  const [countryOpen, setCountryOpen] = useState(false);
+  // false when closed, null to start a new country, or the item id of a country being run.
+  const [countryOpen, setCountryOpen] = useState<number | null | false>(false);
   const [auth, setAuth] = useState<null | "signup" | "login">(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [boardsOpen, setBoardsOpen] = useState(false);
+  const chatDot = useChatDot(Boolean(user && !user.needsTerms) && !chatOpen);
   const onBlocked = useCallback(() => setGateOpen(true), []);
 
   useEffect(() => {
@@ -60,16 +67,24 @@ function GameScreen() {
 
   return (
     <>
-      <BalanceBar onReceipt={() => setReceiptOpen(true)} onAccount={() => setAuth("login")} />
-      <EmpirePanel onCompany={setCompanyOpen} onCountry={() => setCountryOpen(true)} onSignUp={() => setAuth("signup")} />
+      <BalanceBar
+        onReceipt={() => setReceiptOpen(true)}
+        onAccount={() => setAuth("login")}
+        onChat={() => (user ? setChatOpen(true) : setAuth("signup"))}
+        onBoards={() => setBoardsOpen(true)}
+        chatDot={chatDot}
+      />
+      <EmpirePanel onCompany={setCompanyOpen} onCountry={(id) => setCountryOpen(id)} onSignUp={() => setAuth("signup")} />
       <CatalogueBrowser onBlocked={onBlocked} />
       <AnimatePresence>
         {companyOpen && user && <CompanyDialog key={`company-${companyOpen}`} size={companyOpen} onClose={() => setCompanyOpen(null)} />}
-        {event && !auth && !receiptOpen && !companyOpen && !countryOpen && !gateOpen && (
+        {event && !auth && !receiptOpen && !companyOpen && countryOpen === false && !gateOpen && !chatOpen && !boardsOpen && (
           <EventCard key={`event-${event.at}`} event={event} waiting={state.events.length} currency={state.currency} onDone={() => readEvent(event.at)} />
         )}
-        {countryOpen && user && <CountryDialog key="country" onClose={() => setCountryOpen(false)} />}
+        {countryOpen !== false && user && <CountryDialog key="country" itemId={countryOpen} onClose={() => setCountryOpen(false)} />}
         {receiptOpen && <Receipt key="receipt" onClose={() => setReceiptOpen(false)} />}
+        {chatOpen && user && <ChatDialog key="chat" onClose={() => setChatOpen(false)} />}
+        {boardsOpen && <LeaderboardDialog key="boards" onClose={() => setBoardsOpen(false)} />}
         {gateOpen && (
           <SignupGate
             key="gate"

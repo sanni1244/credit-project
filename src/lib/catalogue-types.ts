@@ -34,7 +34,7 @@ export type CatalogueFile = {
 };
 
 /** The fields the buy rules need. */
-export type RuleItem = Pick<RawItem, "i" | "p" | "u" | "l" | "a" | "d" | "o" | "q" | "y" | "h" | "g" | "b" | "e">;
+export type RuleItem = Pick<RawItem, "i" | "p" | "u" | "l" | "a" | "d" | "o" | "q" | "y" | "h" | "g" | "b" | "e" | "k">;
 
 /** One item as the API returns it: the category is a name and the source is inline. */
 export type Item = Omit<RawItem, "c" | "s"> & {

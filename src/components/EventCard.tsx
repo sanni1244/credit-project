@@ -21,7 +21,7 @@ export default function EventCard({ event, waiting, currency, onDone }: { event:
           </span>
           {waiting > 1 && <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">{`1 of ${waiting}`}</span>}
         </div>
-        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">{good ? "Good news" : "Bad news"}</p>
+        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">{event.away ? "While you were away" : good ? "Good news" : "Bad news"}</p>
         <h2 id="event-title" className="mt-1 text-xl font-extrabold">
           {event.title}
         </h2>

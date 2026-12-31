@@ -74,6 +74,26 @@ export default function TermsPage() {
       </section>
 
       <section>
+        <h2>5a. Chat and messages</h2>
+        <ul>
+          <li>
+            Signed-in players can use chat: News (announcements from us), Everyone (all players), the President channel (only
+            players holding the Presidency item can post, everyone can read), and direct messages with other players. You can
+            start a direct message with someone who is online, and keep talking once they write back.
+          </li>
+          <li>
+            Be kind. No harassment, hate, threats, sexual messages, spam, scams, or sharing anyone&apos;s personal details,
+            including your own. Links aren&apos;t allowed. Messages are limited in length and in how many you can send in a short time.
+          </li>
+          <li>
+            You can report a message or block a player. A message with several reports is hidden until we look at it. We can delete
+            any message and suspend players who break these rules. Chat is between players; we don&apos;t check messages before they
+            appear, so don&apos;t trust anyone asking for money, passwords or contact details.
+          </li>
+        </ul>
+      </section>
+
+      <section>
         <h2>6. Game rules that can change</h2>
         <ul>
           <li>
@@ -84,35 +104,51 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Earning:</strong> with an account, some items pay you while you own them and earning is switched on. Earnings
-            are worked out by our server and stop building up after {`${GAME.earning.maxOfflineHours}`} hours away. Items that
+            are worked out by our server. Away from the game, they keep their full pace for {`${GAME.away.fullHours}`} hours, build up
+            at {`${Math.round(GAME.away.calmPace * 100)}%`} pace until {`${GAME.away.calmHours}`} hours, then stop. Items that
             earn sell back for {`${Math.round(GAME.earning.sellBackShare * 100)}%`} of their price.
           </li>
           <li>
             <strong>Your own companies:</strong> with an account, you can run one small company and one mega company at a time.
             Each costs game money to start, which isn&apos;t refunded. You choose its staff, pay, bonuses, benefits, working hours,
             product quality and your own salary. An open company runs by itself in real time, one game month every real minute,
-            paid from your game money, for up to {`${GAME.company.maxAwayHours}`} hours while you&apos;re away. It pauses by itself
-            if your money runs out. How you treat staff changes how much it sells.
+            paid from your game money. While you&apos;re away it runs at full pace for {`${GAME.away.fullHours}`} hours, calmly at
+            {` ${Math.round(GAME.away.calmPace * 100)}%`} pace until {`${GAME.away.calmHours}`} hours, then waits for you. It pauses
+            by itself when your money runs out, and its last month can take you below zero. How you treat staff changes how much it sells.
           </li>
           <li>
             <strong>Running a country:</strong> with an account, if you own the Presidency item and a country, you can run that
             country: set its taxes, schools and hospitals, army, freedom and your own cut. It runs by itself in real time like a
             company, and its shortfall is paid from your game money. Most of any surplus stays in the country&apos;s treasury; a share of
-            it and your cut come to you. Selling the country
-            stops it. This is satire and says nothing about any real country.
+            it and your cut come to you. Selling the country stops it. You can run one country to start with, and one more for every
+            {` ${GAME.country.streakPerExtra}`} days in a row that you play. This is satire and says nothing about any real country.
           </li>
           <li>
-            <strong>Random events:</strong> every few minutes while you play, something may happen at random, good or bad, such
-            as a tax refund, a storm, a big order for your company or floods in your country. Each one changes your game money,
-            and a card explains it. Events are made up and describe no real people or events.
+            <strong>Random events:</strong> for every {`${GAME.events.onlineMinutes}`} minutes you spend in the game, something
+            happens at random, good or bad, such as a tax refund, a storm, a big order for your company or floods in your country.
+            If you come back after more than {`${GAME.away.calmHours}`} hours away, one thing will usually have gone wrong while you
+            were gone. Each event changes your game money, and a card explains it. Events are made up and describe no real people or events.
           </li>
           <li>
-            <strong>Daily reward:</strong> with an account, you can collect free game money once a day. The amount grows for each
-            day in a row you collect it, and starts again if you miss a day. Days follow UTC.
+            <strong>Daily reward:</strong> with an account, you can collect free game money once a day. Each new player gets their
+            own randomly picked set of amounts, which grow for each day in a row you collect, and start again if you miss a day. Days follow UTC.
+          </li>
+          <li>
+            <strong>Unlocking items:</strong> bigger items open in stages: owning a home, spending $1 billion in total, owning a
+            sports team, holding the Presidency, then running a country. Some also need a play streak, which counts the days in a row
+            you open the game while signed in (for example the Presidency, companies and countries). Missing a day starts the streak again.
+          </li>
+          <li>
+            <strong>No top limit, and debt:</strong> there&apos;s no cap on how much game money you can have. Bad events, countries
+            and companies can take you below zero. You can&apos;t buy while you&apos;re below zero, but you can sell.
+          </li>
+          <li>
+            <strong>Leaderboards:</strong> the Richest board lists signed-in players with more than {`$${GAME.leaderboard.richMinUsd / 1e12} trillion`}, and the
+            Poorest board lists players below zero. Boards show your display name and game balance to everyone.
           </li>
           <li>
             We may rebalance prices, points, earnings and limits, or reset saves, to keep the game fair and fun. Features still being
-            built, such as timed Rush rounds, leaderboards and President of the World, will have their rules shown in the game and
+            built, such as timed Rush rounds and President of the World, will have their rules shown in the game and
             added here when they arrive.
           </li>
         </ul>
