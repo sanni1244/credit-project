@@ -174,7 +174,7 @@ export function EmpirePanel({ onCompany, onCountry, onSignUp }: { onCompany: (si
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400">
         <span>
           <span className="font-semibold text-zinc-700 dark:text-zinc-200">{progress.stageName}</span>
-          {progress.next ? ` · next: ${progress.next.replace(/ first$/, "").toLowerCase()}` : " · every stage unlocked"}
+          {progress.next ? ` · next: ${progress.next.replace(" first", "").toLowerCase()}` : " · every stage unlocked"}
         </span>
         {user && <span>{`Play streak: ${progress.streak} ${progress.streak === 1 ? "day" : "days"}`}</span>}
       </p>
