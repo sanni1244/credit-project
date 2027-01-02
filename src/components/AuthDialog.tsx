@@ -8,6 +8,7 @@ import { Spinner } from "./Skeleton";
 import { Checkbox } from "./ui/Checkbox";
 import { MIN_AGE } from "@/config/legal";
 import { toast } from "sonner";
+import { track } from "@/lib/track";
 import { CloseButton, Modal } from "./Motion";
 import { Money } from "./Money";
 import { AnimatePresence, m } from "motion/react";
@@ -55,6 +56,7 @@ export default function AuthDialog({ initialMode, onClose }: { initialMode: Mode
     setBusy(true);
     try {
       const res = mode === "signup" ? await api.signup({ email, password, name, over18, acceptTerms }) : await api.login({ email, password });
+      track(mode === "signup" ? "signup" : "login", { method: "email" });
       await signedIn(res.user, null);
       toast.success(mode === "signup" ? `Welcome, ${res.user.name}` : `Welcome back, ${res.user.name}`, {
         id: "auth",

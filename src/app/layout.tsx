@@ -52,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         {children}
         <AppChrome />
+        <script defer src="https://sanni-seo-tracker.vercel.app/t.js" data-site="credit-project" />
       </body>
     </html>
   );
